@@ -1,0 +1,30 @@
+controller:
+  replicaCount: 1
+  
+  service:
+    type: LoadBalancer
+    annotations:
+      service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+      service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: false
+  
+  ingressClassResource:
+    name: nginx
+    enabled: true
+    default: false  # Istio와 함께 사용 시 false
+    controllerValue: "k8s.io/ingress-nginx"
+
+defaultBackend:
+  enabled: false

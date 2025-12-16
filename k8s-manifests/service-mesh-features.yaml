@@ -1,0 +1,136 @@
+# Service Mesh 고급 기능 예제
+# mesh-demo 네임스페이스에 적용
+
+# 1. 트래픽 분할 (Canary Deployment)
+# Backend v2 배포
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-v2
+  namespace: mesh-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: backend
+        version: v2
+    spec:
+      containers:
+      - name: app
+        image: hashicorp/http-echo
+        args:
+        - "-text=Hello from Backend v2 (NEW VERSION!)"
+        - "-listen=:8080"
+        ports:
+        - containerPort: 8080
+---
+# 2. DestinationRule - 버전별 서브셋 정의
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: backend
+  namespace: mesh-demo
+spec:
+  host: backend.mesh-demo.svc.cluster.local
+  trafficPolicy:
+    loadBalancer:
+      simple: ROUND_ROBIN
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http1MaxPendingRequests: 50
+        http2MaxRequests: 100
+    outlierDetection:
+      consecutiveErrors: 5
+      interval: 30s
+      baseEjectionTime: 30s
+  subsets:
+  - name: v1
+    labels:
+      version: v1
+  - name: v2
+    labels:
+      version: v2
+---
+# 3. VirtualService - 트래픽 분할 (90% v1, 10% v2)
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: backend-canary
+  namespace: mesh-demo
+spec:
+  hosts:
+  - backend.mesh-demo.svc.cluster.local
+  http:
+  - match:
+    - headers:
+        x-test-user:
+          exact: "true"
+    route:
+    - destination:
+        host: backend.mesh-demo.svc.cluster.local
+        subset: v2
+      weight: 100
+  - route:
+    - destination:
+        host: backend.mesh-demo.svc.cluster.local
+        subset: v1
+      weight: 90
+    - destination:
+        host: backend.mesh-demo.svc.cluster.local
+        subset: v2
+      weight: 10
+    timeout: 5s
+    retries:
+      attempts: 3
+      perTryTimeout: 2s
+---
+# 4. PeerAuthentication - mTLS 설정
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: mesh-demo
+spec:
+  mtls:
+    mode: PERMISSIVE  # mTLS 선택적 (외부 트래픽 허용)
+---
+# 5. AuthorizationPolicy - 접근 제어 (모든 접근 허용)
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: backend-policy
+  namespace: mesh-demo
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  action: ALLOW
+  rules:
+  - {} # 모든 접근 허용
+---
+# 6. Telemetry - 메트릭 수집
+apiVersion: telemetry.istio.io/v1alpha1
+kind: Telemetry
+metadata:
+  name: mesh-telemetry
+  namespace: mesh-demo
+spec:
+  metrics:
+  - providers:
+    - name: prometheus
+    overrides:
+    - match:
+        metric: ALL_METRICS
+      tagOverrides:
+        request_protocol:
+          value: request.protocol
+        response_code:
+          value: response.code

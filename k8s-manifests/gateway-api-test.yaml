@@ -1,0 +1,149 @@
+# Gateway API 테스트 (기존 Istio 방식과 병행)
+# 별도 네임스페이스에 배포하여 기존 istio-app과 충돌 방지
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway-api-test
+---
+# 테스트용 앱
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-api-html
+  namespace: gateway-api-test
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <title>Gateway API Test</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                height: 100vh;
+                margin: 0;
+            }
+            .container {
+                text-align: center;
+                padding: 50px;
+                background: rgba(255, 255, 255, 0.1);
+                border-radius: 20px;
+                backdrop-filter: blur(10px);
+            }
+            h1 {
+                font-size: 3em;
+                margin-bottom: 20px;
+            }
+            .badge {
+                background: #10b981;
+                padding: 10px 20px;
+                border-radius: 25px;
+                font-size: 1.2em;
+                display: inline-block;
+                margin: 20px 0;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>🚪 Gateway API</h1>
+            <div class="badge">Kubernetes 표준 방식</div>
+            <p>✅ GatewayClass</p>
+            <p>✅ Gateway</p>
+            <p>✅ HTTPRoute</p>
+        </div>
+    </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway-api-app
+  namespace: gateway-api-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway-api-app
+  template:
+    metadata:
+      labels:
+        app: gateway-api-app
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: html
+          mountPath: /usr/share/nginx/html
+      volumes:
+      - name: html
+        configMap:
+          name: gateway-api-html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-api-app
+  namespace: gateway-api-test
+spec:
+  selector:
+    app: gateway-api-app
+  ports:
+  - port: 80
+    targetPort: 80
+---
+# GatewayClass - Istio 컨트롤러 사용
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: istio
+spec:
+  controllerName: istio.io/gateway-controller
+---
+# Gateway - 새로운 Gateway API 방식
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gateway-api-gateway
+  namespace: gateway-api-test
+  annotations:
+    # NLB 사용 설정
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+spec:
+  gatewayClassName: istio
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+    allowedRoutes:
+      namespaces:
+        from: Same
+---
+# HTTPRoute - VirtualService 대신 사용
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gateway-api-app
+  namespace: gateway-api-test
+spec:
+  parentRefs:
+  - name: gateway-api-gateway
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: "/"
+    backendRefs:
+    - name: gateway-api-app
+      port: 80

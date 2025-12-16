@@ -1,0 +1,191 @@
+# ============================================
+# 예시 1: NGINX Ingress Controller 사용
+# 용도: 간단한 웹 애플리케이션
+# ============================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simple-web
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: simple-web
+  template:
+    metadata:
+      labels:
+        app: simple-web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:latest
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: simple-web-service
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: simple-web
+  ports:
+  - port: 80
+    targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: simple-web-ingress
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx  # ← NGINX Controller 사용
+  rules:
+  - host: simple.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: simple-web-service
+            port:
+              number: 80
+
+---
+# ============================================
+# 예시 2: Istio Gateway 사용
+# 용도: 마이크로서비스 (고급 트래픽 관리)
+# ============================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: microservices
+  labels:
+    istio-injection: enabled  # ← Sidecar 자동 주입
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-v1
+  namespace: microservices
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: api
+        version: v1
+    spec:
+      containers:
+      - name: api
+        image: your-api:v1
+        ports:
+        - containerPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-v2
+  namespace: microservices
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: api
+        version: v2
+    spec:
+      containers:
+      - name: api
+        image: your-api:v2
+        ports:
+        - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-service
+  namespace: microservices
+spec:
+  type: ClusterIP
+  selector:
+    app: api
+  ports:
+  - port: 8080
+    targetPort: 8080
+---
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: api-gateway
+  namespace: microservices
+spec:
+  selector:
+    istio: ingress  # ← Istio Ingress Gateway 사용
+  servers:
+  - port:
+      number: 80
+      name: http
+      protocol: HTTP
+    hosts:
+    - "api.example.com"
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: api-vs
+  namespace: microservices
+spec:
+  hosts:
+  - "api.example.com"
+  gateways:
+  - api-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /v1
+    route:
+    - destination:
+        host: api-service
+        subset: v1
+  - match:
+    - uri:
+        prefix: /v2
+    route:
+    - destination:
+        host: api-service
+        subset: v2
+      weight: 90
+    - destination:
+        host: api-service
+        subset: v1
+      weight: 10  # Canary: 10%는 v1으로
+---
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: api-dr
+  namespace: microservices
+spec:
+  host: api-service
+  subsets:
+  - name: v1
+    labels:
+      version: v1
+  - name: v2
+    labels:
+      version: v2
