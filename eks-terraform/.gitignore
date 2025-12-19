@@ -11,6 +11,12 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Kubernetes
+# Kubernetes & EKS 관련
 kubeconfig
 *.kubeconfig
+helm-values/*.yaml.backup
+*.pem
+*.key
+
+# Istio 관련 임시 파일
+istio-*.yaml.tmp

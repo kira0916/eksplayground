@@ -11,20 +11,20 @@ module "eks" {
 
   cluster_addons = {
     coredns = {
-      most_recent = true
+      addon_version = var.coredns_version
     }
     kube-proxy = {
-      most_recent = true
+      addon_version = var.kube_proxy_version
     }
     vpc-cni = {
-      most_recent = true
+      addon_version = var.vpc_cni_version
     }
     aws-ebs-csi-driver = {
-      most_recent              = true
+      addon_version            = var.ebs_csi_driver_version
       service_account_role_arn = module.ebs_csi_driver_irsa.iam_role_arn
     }
     eks-pod-identity-agent = {
-      most_recent = true
+      addon_version = var.pod_identity_agent_version
     }
   }
 

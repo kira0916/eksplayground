@@ -1,20 +1,12 @@
-# Terraform
-**/.terraform/
-**/.terraform.lock.hcl
-**/terraform.tfstate
-**/terraform.tfstate.*
-**/terraform.tfvars
-!**/terraform.tfvars.example
-**/crash.log
-**/override.tf
-**/override.tf.json
-**/*_override.tf
-**/*_override.tf.json
-
-# Kubernetes
-**/kubeconfig
-**/*.kubeconfig
-
-# OS
+# OS 공통 파일
 .DS_Store
 Thumbs.db
+
+# IDE 공통 파일
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 로그 파일
+*.log

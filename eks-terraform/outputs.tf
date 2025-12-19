@@ -56,7 +56,4 @@ output "external_dns_addon_version" {
   value       = aws_eks_addon.external_dns.addon_version
 }
 
-output "nginx_ingress_controller_status" {
-  description = "NGINX Ingress Controller 설치 상태"
-  value       = helm_release.nginx_ingress.status
-}
+
