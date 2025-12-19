@@ -1,0 +1,188 @@
+# Keycloak 네임스페이스
+resource "kubernetes_namespace" "keycloak" {
+  metadata {
+    name = "keycloak"
+  }
+
+  depends_on = [module.eks]
+}
+
+# PostgreSQL용 PVC
+resource "kubernetes_persistent_volume_claim" "postgresql" {
+  metadata {
+    name      = "postgresql-pvc"
+    namespace = kubernetes_namespace.keycloak.metadata[0].name
+  }
+
+  wait_until_bound = false
+
+  spec {
+    access_modes = ["ReadWriteOnce"]
+    resources {
+      requests = {
+        storage = "10Gi"
+      }
+    }
+    storage_class_name = "gp3"
+  }
+
+  depends_on = [kubernetes_storage_class_v1.gp3]
+}
+
+# PostgreSQL Secret
+resource "kubernetes_secret" "postgresql" {
+  metadata {
+    name      = "postgresql-secret"
+    namespace = kubernetes_namespace.keycloak.metadata[0].name
+  }
+
+  data = {
+    postgres-password = "postgres123!"
+    postgres-user     = "postgres"
+    postgres-db       = "keycloak"
+  }
+
+  type = "Opaque"
+}
+
+# PostgreSQL Deployment
+resource "kubernetes_deployment" "postgresql" {
+  metadata {
+    name      = "postgresql"
+    namespace = kubernetes_namespace.keycloak.metadata[0].name
+    labels = {
+      app = "postgresql"
+    }
+  }
+
+  spec {
+    replicas = 1
+
+    selector {
+      match_labels = {
+        app = "postgresql"
+      }
+    }
+
+    template {
+      metadata {
+        labels = {
+          app = "postgresql"
+        }
+      }
+
+      spec {
+        container {
+          name  = "postgresql"
+          image = "postgres:15-alpine"
+
+          port {
+            container_port = 5432
+          }
+
+          env {
+            name = "POSTGRES_PASSWORD"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret.postgresql.metadata[0].name
+                key  = "postgres-password"
+              }
+            }
+          }
+
+          env {
+            name = "POSTGRES_USER"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret.postgresql.metadata[0].name
+                key  = "postgres-user"
+              }
+            }
+          }
+
+          env {
+            name = "POSTGRES_DB"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret.postgresql.metadata[0].name
+                key  = "postgres-db"
+              }
+            }
+          }
+
+          env {
+            name  = "PGDATA"
+            value = "/var/lib/postgresql/data/pgdata"
+          }
+
+          volume_mount {
+            name       = "postgresql-storage"
+            mount_path = "/var/lib/postgresql/data"
+          }
+
+          resources {
+            requests = {
+              memory = "256Mi"
+              cpu    = "250m"
+            }
+            limits = {
+              memory = "512Mi"
+              cpu    = "500m"
+            }
+          }
+        }
+
+        volume {
+          name = "postgresql-storage"
+          persistent_volume_claim {
+            claim_name = kubernetes_persistent_volume_claim.postgresql.metadata[0].name
+          }
+        }
+      }
+    }
+  }
+}
+
+# PostgreSQL Service
+resource "kubernetes_service" "postgresql" {
+  metadata {
+    name      = "postgresql"
+    namespace = kubernetes_namespace.keycloak.metadata[0].name
+    labels = {
+      app = "postgresql"
+    }
+  }
+
+  spec {
+    selector = {
+      app = "postgresql"
+    }
+
+    port {
+      port        = 5432
+      target_port = 5432
+    }
+
+    type = "ClusterIP"
+  }
+}
+
+# Keycloak Helm 차트
+resource "helm_release" "keycloak" {
+  name       = "keycloak"
+  repository = "https://charts.bitnami.com/bitnami"
+  chart      = "keycloak"
+  # version    = var.keycloak_version  # 최신 버전 사용
+  namespace  = kubernetes_namespace.keycloak.metadata[0].name
+
+  values = [
+    templatefile("${path.module}/helm-values/keycloak-values.yaml", {
+      domain = "keycloak.heeyun.net"
+    })
+  ]
+
+  depends_on = [
+    kubernetes_service.postgresql,
+    helm_release.aws_load_balancer_controller
+  ]
+}

@@ -1,4 +1,18 @@
+# EKS Playground
+
 AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
+
+## 현재 작업 내용
+
+### Keycloak 설치 실패
+**상태**: 미해결  
+**문제**: Helm 차트 다운로드 실패 - `invalid_reference: invalid tag`  
+**원인**: Bitnami Keycloak Helm 차트 버전 지정 문제. 버전을 명시하지 않아도 동일한 오류 발생  
+**영향**: Keycloak 배포 불가, PostgreSQL Pod는 정상 실행 중  
+**다음 단계**: 
+- Helm 차트 repository 캐시 문제 확인 필요
+- 다른 Keycloak Helm 차트 (codecentric 등) 고려
+- 또는 직접 Kubernetes 매니페스트로 배포 검토
 
 ## 📁 프로젝트 구조
 

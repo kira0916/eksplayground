@@ -104,3 +104,7 @@ variable "argocd_domain" {
   type        = string
   default     = "argocd.heeyun.net"
 }
+variable "keycloak_version" {
+  description = "Keycloak Helm 차트 버전"
+  type        = string
+}
