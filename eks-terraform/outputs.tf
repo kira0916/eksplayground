@@ -56,4 +56,28 @@ output "external_dns_addon_version" {
   value       = aws_eks_addon.external_dns.addon_version
 }
 
+output "acm_certificate_arns" {
+  description = "ACM 인증서 ARN들"
+  value = {
+    for key, cert in aws_acm_certificate_validation.certificates : key => cert.certificate_arn
+  }
+}
+
+output "acm_certificate_domains" {
+  description = "ACM 인증서 도메인들"
+  value = {
+    for key, cert in aws_acm_certificate.certificates : key => cert.domain_name
+  }
+}
+
+output "aws_load_balancer_controller_version" {
+  description = "AWS Load Balancer Controller Helm 차트 버전"
+  value       = helm_release.aws_load_balancer_controller.version
+}
+
+output "aws_load_balancer_controller_status" {
+  description = "AWS Load Balancer Controller Helm 릴리스 상태"
+  value       = helm_release.aws_load_balancer_controller.status
+}
+
 

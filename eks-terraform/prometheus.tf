@@ -1,0 +1,51 @@
+# Prometheus 네임스페이스 생성
+resource "kubernetes_namespace" "monitoring" {
+  metadata {
+    name = "monitoring"
+  }
+  
+  depends_on = [module.eks]
+}
+
+# Prometheus Stack Helm 설치 (Prometheus + Grafana + AlertManager)
+resource "helm_release" "kube_prometheus_stack" {
+  name       = "kube-prometheus-stack"
+  repository = "https://prometheus-community.github.io/helm-charts"
+  chart      = "kube-prometheus-stack"
+  version    = "65.1.1"
+  namespace  = kubernetes_namespace.monitoring.metadata[0].name
+
+  values = [
+    templatefile("${path.module}/helm-values/kube-prometheus-stack-values.yaml", {
+      certificate_arn = aws_acm_certificate_validation.certificates["heeyun"].certificate_arn
+    })
+  ]
+
+  depends_on = [
+    kubernetes_namespace.monitoring,
+    helm_release.aws_load_balancer_controller,
+    kubernetes_storage_class_v1.gp3
+  ]
+}
+
+# Prometheus 접속 정보 출력
+output "prometheus_url" {
+  description = "Prometheus 접속 URL"
+  value       = "https://prometheus.heeyun.net"
+}
+
+output "grafana_url" {
+  description = "Grafana 접속 URL"
+  value       = "https://grafana.heeyun.net"
+}
+
+output "grafana_admin_password" {
+  description = "Grafana admin 비밀번호"
+  value       = "admin123!"
+  sensitive   = true
+}
+
+output "alertmanager_url" {
+  description = "AlertManager 접속 URL"
+  value       = "https://alertmanager.heeyun.net"
+}

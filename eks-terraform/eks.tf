@@ -35,17 +35,7 @@ module "eks" {
   # 클러스터 로깅
   cluster_enabled_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 
-  # 노드 보안 그룹 추가 규칙 (Istio webhook용)
-  node_security_group_additional_rules = {
-    ingress_webhook_15017_from_control_plane = {
-      description                   = "Allow Istio webhook traffic from control plane"
-      protocol                      = "tcp"
-      from_port                     = 15017
-      to_port                       = 15017
-      type                          = "ingress"
-      source_cluster_security_group = true
-    }
-  }
+
 
   # EKS Managed Node Group
   eks_managed_node_groups = {
@@ -60,6 +50,10 @@ module "eks" {
       desired_size = var.node_desired_size
 
       disk_size = 20
+
+      # AMI 자동 업데이트 설정
+      ami_type        = "AL2023_x86_64_STANDARD"
+      ami_release_version = null  # 최신 AMI 사용
 
       labels = {
         role = "worker"

@@ -26,16 +26,6 @@ resource "aws_iam_policy" "external_dns" {
   tags = var.tags
 }
 
-# ExternalDNS Pod Identity Association
-resource "aws_eks_pod_identity_association" "external_dns" {
-  cluster_name    = module.eks.cluster_name
-  namespace       = "kube-system"
-  service_account = "external-dns-sa"
-  role_arn        = aws_iam_role.external_dns.arn
-
-  depends_on = [module.eks]
-}
-
 resource "aws_iam_role" "external_dns" {
   name = "${var.cluster_name}-external-dns-role"
 
@@ -61,6 +51,16 @@ resource "aws_iam_role_policy_attachment" "external_dns" {
   policy_arn = aws_iam_policy.external_dns.arn
 }
 
+# ExternalDNS Pod Identity Association
+resource "aws_eks_pod_identity_association" "external_dns" {
+  cluster_name    = module.eks.cluster_name
+  namespace       = "external-dns"
+  service_account = "external-dns"
+  role_arn        = aws_iam_role.external_dns.arn
+
+  depends_on = [module.eks]
+}
+
 # ExternalDNS Addon
 resource "aws_eks_addon" "external_dns" {
   cluster_name = module.eks.cluster_name
@@ -74,6 +74,25 @@ resource "aws_eks_addon" "external_dns" {
     module.eks,
     aws_eks_pod_identity_association.external_dns
   ]
+
+  tags = var.tags
+}
+
+# EBS CSI Driver를 위한 IAM 역할
+module "ebs_csi_driver_irsa" {
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  version = "~> 5.0"
+
+  role_name = "${var.cluster_name}-ebs-csi-driver"
+
+  attach_ebs_csi_policy = true
+
+  oidc_providers = {
+    main = {
+      provider_arn               = module.eks.oidc_provider_arn
+      namespace_service_accounts = ["kube-system:ebs-csi-controller-sa"]
+    }
+  }
 
   tags = var.tags
 }

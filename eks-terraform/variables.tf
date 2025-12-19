@@ -72,3 +72,35 @@ variable "pod_identity_agent_version" {
   description = "EKS Pod Identity Agent addon 버전"
   type        = string
 }
+
+variable "external_dns_domain_filters" {
+  description = "ExternalDNS가 관리할 도메인 목록"
+  type        = list(string)
+}
+
+variable "aws_load_balancer_controller_version" {
+  description = "AWS Load Balancer Controller Helm 차트 버전"
+  type        = string
+}
+
+variable "acm_certificates" {
+  description = "ACM 인증서 설정 맵"
+  type = map(object({
+    domain_name                = string
+    subject_alternative_names  = list(string)
+    zone_name                 = string
+  }))
+  default = {}
+}
+# ArgoCD 관련 변수
+variable "argocd_chart_version" {
+  description = "ArgoCD Helm 차트 버전"
+  type        = string
+  default     = "5.51.6"
+}
+
+variable "argocd_domain" {
+  description = "ArgoCD 접속 도메인"
+  type        = string
+  default     = "argocd.heeyun.net"
+}
