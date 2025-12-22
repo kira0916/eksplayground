@@ -23,3 +23,6 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+
+# Terraform 변수 파일
+*.tfvars
