@@ -42,6 +42,40 @@ AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 | AlertManager | https://alertmanager.heeyun.net | 알림 관리 |
 | **Keycloak** | https://keycloak.heeyun.net | IAM/SSO 솔루션 |
 
+## � 프리소스 사용량
+
+### 노드 구성
+- **인스턴스 타입**: t3.medium (2 vCPU, 4GB RAM)
+- **노드 수**: 3개
+- **총 리소스**: 6 vCPU, 12GB RAM
+
+### 주요 Pod 리소스 요청/제한
+
+| 네임스페이스       | Pod                       | CPU 요청 | 메모리 요청   | CPU 제한  |  메모리 제한 |
+|------------------|---------------------------|----------|-------------|----------|-------------|
+| **monitoring**   | Prometheus                | 500m     | 1Gi         | 1        | 2Gi         |
+| **monitoring**   | Grafana                   | 200m     | 256Mi       | 500m     | 512Mi       |
+| **monitoring**   | AlertManager              | 100m     | 128Mi       | 200m     | 256Mi       |
+| **keycloak**     | Keycloak                  | 500m     | 512Mi       | 1        | 1Gi         |
+| **keycloak**     | PostgreSQL                | 250m     | 256Mi       | 500m     | 512Mi       |
+| **argocd**       | Application Controller    | 250m     | 256Mi       | 500m     | 512Mi       |
+| **argocd**       | Repo Server               | 100m     | 128Mi       | 200m     | 256Mi       |
+| **argocd**       | Server                    | 100m     | 128Mi       | 200m     | 256Mi       |
+| **kube-system**  | AWS LB Controller         | 100m     | 200Mi       | 200m     | 500Mi       |
+| **external-dns** | ExternalDNS               | 10m      | 32Mi        | -        | 64Mi        |
+|------------------|---------------------------|----------|-------------|----------|-------------|
+
+### 리소스 요약
+- **총 CPU 요청**: ~3.5 vCPU (노드당 약 1.2 vCPU)
+- **총 메모리 요청**: ~4.5GB (노드당 약 1.5GB)
+- **주요 리소스 소비자**:
+  1. Prometheus (500m CPU, 1Gi Memory)
+  2. Keycloak (500m CPU, 512Mi Memory)
+  3. PostgreSQL (250m CPU, 256Mi Memory)
+  4. ArgoCD Application Controller (250m CPU, 256Mi Memory)
+
+> **참고**: 시스템 Pod (kube-proxy, coredns, aws-node, ebs-csi 등)는 별도로 약 1 vCPU, 1GB RAM 사용
+
 ## 📁 프로젝트 구조
 
 ```
@@ -119,7 +153,7 @@ AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 - **external-dns-config.yaml**: ExternalDNS 네임스페이스 및 설정
 - **test-external-dns.yaml**: DNS 자동 등록 테스트용 서비스
 
-## 🔑 Keycloak 배포
+## 🔑 Keycloak 배포 시 참조
 
 ### 주요 특징
 - **Chart 버전**: 25.0.0 (Keycloak App 26.3.2)
