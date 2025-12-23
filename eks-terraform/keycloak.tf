@@ -168,17 +168,19 @@ resource "kubernetes_service" "postgresql" {
 }
 
 # Keycloak Helm 차트
+# Keycloak Helm 차트 - OCI 레지스트리 사용
 resource "helm_release" "keycloak" {
-  name       = "keycloak"
-  repository = "https://charts.bitnami.com/bitnami"
-  chart      = "keycloak"
-  # version    = var.keycloak_version  # 최신 버전 사용
-  namespace  = kubernetes_namespace.keycloak.metadata[0].name
+  name             = "keycloak"
+  repository       = "oci://registry-1.docker.io/bitnamicharts"
+  chart            = "keycloak"
+  version          = var.keycloak_version
+  namespace        = kubernetes_namespace.keycloak.metadata[0].name
+  create_namespace = false
+  wait             = true
+  timeout          = 600
 
   values = [
-    templatefile("${path.module}/helm-values/keycloak-values.yaml", {
-      domain = "keycloak.heeyun.net"
-    })
+    file("${path.module}/helm-values/keycloak-values.yaml")
   ]
 
   depends_on = [

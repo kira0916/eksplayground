@@ -37,7 +37,7 @@ acm_certificates = {
 }  
 
 # ArgoCD 설정
-argocd_chart_version = "5.51.6"
+argocd_chart_version = "5.51.6"  # Chart 버전
 argocd_domain        = "argocd.heeyun.net"
 # Keycloak 설정
-keycloak_version = "25.2.0"
+keycloak_version = "25.0.0"

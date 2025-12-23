@@ -1,7 +1,18 @@
+# Keycloak 이미지 강제 지정 (중요)
+image:
+  registry: docker.io
+  repository: bitnamilegacy/keycloak
+  pullPolicy: IfNotPresent
+  
 # Keycloak 설정
 auth:
   adminUser: admin
   adminPassword: admin123!
+
+# 보안 설정 - legacy 이미지 허용
+global:
+  security:
+    allowInsecureImages: true
 
 # PostgreSQL 외부 데이터베이스 사용
 postgresql:
@@ -34,11 +45,11 @@ ingress:
     alb.ingress.kubernetes.io/actions.ssl-redirect: '{"Type": "redirect", "RedirectConfig": { "Protocol": "HTTPS", "Port": "443", "StatusCode": "HTTP_301"}}'
     alb.ingress.kubernetes.io/backend-protocol: HTTP
     alb.ingress.kubernetes.io/healthcheck-path: /health/ready
-  hostname: ${domain}
+  hostname: keycloak.heeyun.net
   path: /
   pathType: Prefix
   extraRules:
-    - host: ${domain}
+    - host: keycloak.heeyun.net
       http:
         paths:
           - path: /
@@ -65,12 +76,9 @@ resources:
     memory: "1Gi"
     cpu: "1000m"
 
-# 헬스체크
+# 헬스체크 - 간소화된 설정
 livenessProbe:
   enabled: true
-  httpGet:
-    path: /health/live
-    port: http
   initialDelaySeconds: 120
   periodSeconds: 30
   timeoutSeconds: 5
@@ -78,9 +86,6 @@ livenessProbe:
 
 readinessProbe:
   enabled: true
-  httpGet:
-    path: /health/ready
-    port: http
   initialDelaySeconds: 30
   periodSeconds: 10
   timeoutSeconds: 5
@@ -89,11 +94,19 @@ readinessProbe:
 # 복제본 수
 replicaCount: 1
 
-# 추가 환경 변수
+# 추가 환경 변수 - Keycloak 26.x 호환
 extraEnvVars:
-  - name: KC_PROXY
-    value: "edge"
+  - name: KC_PROXY_HEADERS
+    value: "xforwarded"
+  - name: KC_HOSTNAME
+    value: "keycloak.heeyun.net"
   - name: KC_HOSTNAME_STRICT
     value: "false"
-  - name: KC_HOSTNAME_STRICT_HTTPS
-    value: "false"
+  - name: KC_HTTP_ENABLED
+    value: "true"
+  - name: KC_HEALTH_ENABLED
+    value: "true"
+
+# Production mode 설정
+production: true
+proxy: edge
