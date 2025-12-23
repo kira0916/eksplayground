@@ -2,17 +2,45 @@
 
 AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 
-## 현재 작업 내용
+## 다음 작업: Fluent Bit + OpenSearch 로그 수집
 
-### Keycloak 설치 실패
-**상태**: 미해결  
-**문제**: Helm 차트 다운로드 실패 - `invalid_reference: invalid tag`  
-**원인**: Bitnami Keycloak Helm 차트 버전 지정 문제. 버전을 명시하지 않아도 동일한 오류 발생  
-**영향**: Keycloak 배포 불가, PostgreSQL Pod는 정상 실행 중  
-**다음 단계**: 
-- Helm 차트 repository 캐시 문제 확인 필요
-- 다른 Keycloak Helm 차트 (codecentric 등) 고려
-- 또는 직접 Kubernetes 매니페스트로 배포 검토
+### 작업 순서
+1. **AWS OpenSearch Service 생성 (Terraform)**
+   - VPC 내부 배포 (Private Subnet)
+   - 보안 그룹 설정 (EKS 노드에서만 접근 가능)
+   - 도메인 엔드포인트 및 OpenSearch Dashboards 엔드포인트 생성
+   - Fine-grained access control 설정
+
+2. **Fluent Bit 배포 (Helm)**
+   - DaemonSet으로 모든 노드에 배포
+   - 컨테이너 로그 수집 (/var/log/containers/*)
+   - OpenSearch 출력 플러그인 설정
+   - IAM Role for Service Account (IRSA) 구성
+
+3. **OpenSearch 인덱스 및 대시보드 설정**
+   - 인덱스 패턴 생성 (fluent-bit-*)
+   - OpenSearch Dashboards에서 시각화 구성
+   - 로그 보존 정책 설정 (Index State Management)
+
+4. **테스트 및 검증**
+   - 샘플 로그 생성 및 확인
+   - OpenSearch Dashboards에서 로그 조회
+   - 필터링 및 검색 테스트
+
+### 예상 리소스
+- `eks-terraform/opensearch.tf` - OpenSearch 도메인 생성
+- `eks-terraform/fluent-bit.tf` - Fluent Bit Helm 배포
+- `eks-terraform/helm-values/fluent-bit-values.yaml` - Fluent Bit 설정
+
+## 🚀 배포된 서비스
+
+| 서비스 | URL | 설명 |
+|--------|-----|------|
+| ArgoCD | https://argocd.heeyun.net | GitOps 배포 도구 |
+| Grafana | https://grafana.heeyun.net | 모니터링 대시보드 |
+| Prometheus | https://prometheus.heeyun.net | 메트릭 수집 |
+| AlertManager | https://alertmanager.heeyun.net | 알림 관리 |
+| **Keycloak** | https://keycloak.heeyun.net | IAM/SSO 솔루션 |
 
 ## 📁 프로젝트 구조
 
@@ -27,6 +55,7 @@ AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 │   ├── helm-values/                      # Helm 차트 values 파일들
 │   │   ├── argocd-values.yaml            # ArgoCD 설정
 │   │   ├── aws-load-balancer-controller-values.yaml  # ALB Controller 설정
+│   │   ├── keycloak-values.yaml          # Keycloak 설정
 │   │   └── kube-prometheus-stack-values.yaml         # 모니터링 스택 설정
 │   │
 │   ├── main.tf                            # Provider 및 백엔드 설정
@@ -41,11 +70,11 @@ AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 │   ├── storage-class.tf                   # Kubernetes Storage Classes (gp3)
 │   ├── acm.tf                             # SSL 인증서 관리 (ACM)
 │   ├── argocd.tf                          # ArgoCD GitOps 도구 (Helm)
-│   └── prometheus.tf                      # 모니터링 스택 (Helm)
+│   ├── prometheus.tf                      # 모니터링 스택 (Helm)
+│   └── keycloak.tf                        # Keycloak IAM/SSO (Helm)
 │
 └── k8s-manifests/                        # Kubernetes 매니페스트 파일들
     ├── external-dns-config.yaml          # ExternalDNS 설정
-    ├── kubernetes-dashboard.yaml         # Kubernetes Dashboard
     └── test-external-dns.yaml            # DNS 테스트용 매니페스트
 ```
 
@@ -75,6 +104,7 @@ AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 - **aws-load-balancer-controller.tf**: Helm으로 설치하는 ALB/NLB 컨트롤러
 - **argocd.tf**: GitOps 배포 도구 (Helm)
 - **prometheus.tf**: 모니터링 스택 - Prometheus, Grafana, AlertManager (Helm)
+- **keycloak.tf**: IAM/SSO 솔루션 - Keycloak + PostgreSQL (Helm + Kubernetes)
 
 **기타 설정:**
 - **storage-class.tf**: gp3 스토리지 클래스 설정 (기본값으로 설정)
@@ -88,3 +118,24 @@ AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 #### Kubernetes 매니페스트 (`k8s-manifests/`)
 - **external-dns-config.yaml**: ExternalDNS 네임스페이스 및 설정
 - **test-external-dns.yaml**: DNS 자동 등록 테스트용 서비스
+
+## 🔑 Keycloak 배포
+
+### 주요 특징
+- **Chart 버전**: 25.0.0 (Keycloak App 26.3.2)
+- **OCI Registry 사용**: `oci://registry-1.docker.io/bitnamicharts`
+- **Production Mode**: 운영 환경 최적화 설정
+- **외부 PostgreSQL**: 별도 PostgreSQL Pod 사용
+- **HTTPS Ingress**: ALB를 통한 SSL 종료
+
+### 해결한 이슈
+1. **Terraform Helm Provider 버그**: Bitnami HTTPS URL 사용 시 `invalid_reference: invalid tag` 오류
+   - **해결**: OCI 레지스트리로 변경
+2. **이미지 태그 문제**: 존재하지 않는 이미지 태그 참조
+   - **해결**: `bitnamilegacy` 이미지 사용 및 `allowInsecureImages: true` 설정
+3. **Development Mode 경고**: Hostname 설정 문제
+   - **해결**: Production mode + 올바른 hostname 환경 변수 설정
+
+### 접속 정보
+- **URL**: https://keycloak.heeyun.net
+- **Admin Console**: https://keycloak.heeyun.net/admin/master/console/
