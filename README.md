@@ -9,6 +9,12 @@ Dev Container를 사용하여 Terraform, kubectl, Helm, AWS CLI가 포함된 일
 - **VS Code**: Dev Container 확장으로 자동 연결
 - **Kiro**: `docker exec -it <container-id> bash`
 
+### 초기 설정
+컨테이너 접속 후 EKS 클러스터 인증 정보 설정:
+```bash
+aws eks update-kubeconfig --region <region> --name <cluster-name>
+```
+
 ## 다음 작업: Fluent Bit + OpenSearch 로그 수집
 
 ### 작업 순서
