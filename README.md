@@ -2,6 +2,13 @@
 
 AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
 
+## 🐳 개발 환경
+
+Dev Container를 사용하여 Terraform, kubectl, Helm, AWS CLI가 포함된 일관된 환경에서 작업합니다.
+
+- **VS Code**: Dev Container 확장으로 자동 연결
+- **Kiro**: `docker exec -it <container-id> bash`
+
 ## 다음 작업: Fluent Bit + OpenSearch 로그 수집
 
 ### 작업 순서
