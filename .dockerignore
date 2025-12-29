@@ -1,0 +1,19 @@
+# Git 관련
+.git
+.gitignore
+
+# 문서
+README.md
+
+# Terraform 캐시 (이미지 빌드 시 제외, 실행 시 마운트됨)
+.terraform/
+
+# 로컬 state 파일 (S3 백엔드 사용 중)
+*.tfstate
+*.tfstate.backup
+
+# 민감 정보 (이미지에 포함 금지)
+terraform.tfvars
+*.pem
+*.key
+.env
