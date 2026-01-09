@@ -46,68 +46,86 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 - **Pod Identity Agent**: v1.3.10-eksbuild.1 (`terraform.tfvars`)
 - **ExternalDNS**: v0.20.0-eksbuild.1 (`terraform.tfvars`)
 
-## 📊 Thanos 장기 메트릭 저장
+## 📋 다음 작업
 
-### 아키텍처
-Prometheus의 메트릭을 S3에 장기 보관하고 Thanos를 통해 통합 조회합니다.
+### 1. 버전 업데이트 (우선순위: 높음)
 
-```
-Prometheus → Thanos Sidecar → S3 (장기 저장)
-                ↓
-         Thanos Query ← Thanos Store Gateway (S3 읽기)
-                ↓
-           Thanos UI
-```
+> 2026년 1월 기준 최신 버전으로 업데이트 필요
 
-### 주요 컴포넌트
+#### 업데이트 대상
 
-**1. Thanos Sidecar**
-- Prometheus Pod에 사이드카로 배포
-- 실시간 메트릭을 Thanos Query에 제공
-- 2시간마다 메트릭 블록을 S3에 업로드
+| 항목 | 현재 버전 | 최신 버전 | 파일 위치 | 비고 |
+|------|----------|----------|----------|------|
+| **Terraform EKS Module** | ~> 20.0 | ~> 21.0 | `eks.tf` | 메이저 업데이트 (AWS Provider 6.0 지원) |
+| **Terraform VPC Module** | ~> 5.0 | ~> 6.0 | `vpc.tf` | 메이저 업데이트 |
+| **kube-prometheus-stack** | 65.1.1 | 77.10.0 | `terraform.tfvars` | 12개 버전 차이 |
+| **ArgoCD** | 5.51.6 | 8.5.7 | `terraform.tfvars` | 메이저 업데이트 (설정 변경 가능) |
+| **AWS Load Balancer Controller** | 1.8.2 | 2.17.0 | `terraform.tfvars` | 메이저 업데이트 (CRD 변경 주의) |
 
-**2. Thanos Store Gateway**
-- S3에 저장된 과거 메트릭 블록 읽기
-- 메모리 캐싱으로 빠른 조회
-- Thanos Query에 과거 데이터 제공
+#### 업데이트 순서
 
-**3. Thanos Query**
-- Sidecar와 Store Gateway를 통합 조회
-- PromQL 쿼리 지원
-- 실시간 + 과거 데이터 통합 뷰
+1. **사전 준비**
+   ```bash
+   # 현재 상태 백업
+   terraform state pull > terraform.tfstate.backup
+   
+   # 각 모듈/차트의 CHANGELOG 확인
+   # - EKS Module: https://github.com/terraform-aws-modules/terraform-aws-eks/blob/master/CHANGELOG.md
+   # - VPC Module: https://github.com/terraform-aws-modules/terraform-aws-vpc/releases
+   # - ArgoCD: https://github.com/argoproj/argo-helm/releases
+   # - AWS LB Controller: https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases
+   ```
 
-**4. Thanos Compactor**
-- S3 블록 압축 및 다운샘플링
-- 보존 정책 적용 (30일/90일/365일)
-- 스토리지 비용 최적화
+2. **Terraform Modules 업데이트**
+   - `eks.tf`: `version = "~> 21.0"` 변경
+   - `vpc.tf`: `version = "~> 6.0"` 변경
+   - Breaking changes 확인 및 코드 수정
+   - `terraform init -upgrade`
+   - `terraform plan` 검토
 
-### 데이터 보존 정책
-- **Raw 데이터**: 30일 (5분 해상도)
-- **5분 다운샘플**: 90일
-- **1시간 다운샘플**: 365일
+3. **Helm Charts 업데이트 (단계별)**
+   - **kube-prometheus-stack** (65.1.1 → 77.10.0)
+     - `terraform.tfvars`에서 버전 변경
+     - values 파일 호환성 확인
+     - 테스트 후 적용
+   
+   - **ArgoCD** (5.51.6 → 8.5.7)
+     - 메이저 업데이트로 설정 변경 가능성 높음
+     - values 파일 마이그레이션 가이드 확인
+     - 기존 애플리케이션 백업
+   
+   - **AWS Load Balancer Controller** (1.8.2 → 2.17.0)
+     - CRD 업데이트 필수: `kubectl apply -f <new-crd-url>`
+     - Gateway API 지원 추가됨
+     - 기존 Ingress 리소스 호환성 확인
 
-### S3 수명 주기
-- **90일 후**: Glacier로 이동
-- **365일 후**: 자동 삭제
+4. **검증 및 테스트**
+   ```bash
+   # 각 서비스 상태 확인
+   kubectl get pods -A
+   kubectl get ingress -A
+   
+   # 서비스 접속 테스트
+   curl https://argocd.heeyun.net
+   curl https://grafana.heeyun.net
+   curl https://prometheus.heeyun.net
+   ```
 
-### IAM 권한
-- **EKS Pod Identity** 사용
-- Prometheus와 Thanos 컴포넌트가 S3 접근
-- 최소 권한 원칙 적용 (ListBucket, GetObject, PutObject)
+5. **롤백 계획**
+   - Terraform state 백업 보관
+   - 각 차트별 이전 버전 values 파일 보관
+   - 문제 발생 시 `terraform apply` 이전 상태로 복구
 
-### 접속 정보
-- **Thanos Query UI**: https://thanos.heeyun.net
-- **S3 버킷**: `dev-cluster-thanos-metrics`
+#### 주의사항
+- ⚠️ **프로덕션 환경**: 개발 환경에서 먼저 테스트 후 적용
+- ⚠️ **다운타임**: ArgoCD, Prometheus 업데이트 시 일시적 중단 가능
+- ⚠️ **데이터 손실**: Prometheus 데이터는 Thanos에 백업되어 있으나, 업데이트 전 확인 권장
 
-### 사용 방법
-1. Thanos UI 접속
-2. Graph 탭에서 PromQL 쿼리 입력
-3. 시간 범위를 과거로 설정하여 S3 데이터 조회
-4. Store Filter에서 데이터 소스 선택 가능
+---
 
-## 다음 작업: Fluent Bit + OpenSearch 로그 수집
+### 2. Fluent Bit + OpenSearch 로그 수집
 
-### 작업 순서
+#### 작업 순서
 1. **AWS OpenSearch Service 생성 (Terraform)**
    - VPC 내부 배포 (Private Subnet)
    - 보안 그룹 설정 (EKS 노드에서만 접근 가능)
@@ -130,7 +148,7 @@ Prometheus → Thanos Sidecar → S3 (장기 저장)
    - OpenSearch Dashboards에서 로그 조회
    - 필터링 및 검색 테스트
 
-### 예상 리소스
+#### 예상 리소스
 - `eks-terraform/opensearch.tf` - OpenSearch 도메인 생성
 - `eks-terraform/fluent-bit.tf` - Fluent Bit Helm 배포
 - `eks-terraform/helm-values/fluent-bit-values.yaml` - Fluent Bit 설정
