@@ -15,6 +15,96 @@ Dev Container를 사용하여 Terraform, kubectl, Helm, AWS CLI가 포함된 일
 aws eks update-kubeconfig --region <region> --name <cluster-name>
 ```
 
+## 📦 버전 정보
+
+> 모든 버전은 `eks-terraform/terraform.tfvars`에서 중앙 관리됩니다.
+
+### Terraform & Providers
+- **Terraform**: >= 1.0 (`main.tf`)
+- **AWS Provider**: ~> 5.0 (`main.tf`)
+- **Kubernetes Provider**: ~> 2.23 (`main.tf`)
+- **Helm Provider**: ~> 2.17 (`main.tf`)
+
+### Terraform Modules
+- **EKS Module**: ~> 20.0 (`eks.tf`)
+- **VPC Module**: ~> 5.0 (`vpc.tf`)
+- **IAM Module**: ~> 5.0 (`addons.tf`)
+
+### Helm Charts
+- **kube-prometheus-stack**: 65.1.1 (`terraform.tfvars`)
+- **ArgoCD**: 5.51.6 (`terraform.tfvars`)
+- **AWS Load Balancer Controller**: 1.8.2 (`terraform.tfvars`)
+- **Keycloak**: 25.0.0 (App: 26.3.2) (`terraform.tfvars`)
+- **Thanos**: 17.3.0 (App: 0.39.2) (`terraform.tfvars`)
+
+### EKS Addons
+- **Kubernetes**: 1.34 (`terraform.tfvars`)
+- **CoreDNS**: v1.12.4-eksbuild.1 (`terraform.tfvars`)
+- **kube-proxy**: v1.34.1-eksbuild.2 (`terraform.tfvars`)
+- **VPC CNI**: v1.21.0-eksbuild.4 (`terraform.tfvars`)
+- **EBS CSI Driver**: v1.53.0-eksbuild.1 (`terraform.tfvars`)
+- **Pod Identity Agent**: v1.3.10-eksbuild.1 (`terraform.tfvars`)
+- **ExternalDNS**: v0.20.0-eksbuild.1 (`terraform.tfvars`)
+
+## 📊 Thanos 장기 메트릭 저장
+
+### 아키텍처
+Prometheus의 메트릭을 S3에 장기 보관하고 Thanos를 통해 통합 조회합니다.
+
+```
+Prometheus → Thanos Sidecar → S3 (장기 저장)
+                ↓
+         Thanos Query ← Thanos Store Gateway (S3 읽기)
+                ↓
+           Thanos UI
+```
+
+### 주요 컴포넌트
+
+**1. Thanos Sidecar**
+- Prometheus Pod에 사이드카로 배포
+- 실시간 메트릭을 Thanos Query에 제공
+- 2시간마다 메트릭 블록을 S3에 업로드
+
+**2. Thanos Store Gateway**
+- S3에 저장된 과거 메트릭 블록 읽기
+- 메모리 캐싱으로 빠른 조회
+- Thanos Query에 과거 데이터 제공
+
+**3. Thanos Query**
+- Sidecar와 Store Gateway를 통합 조회
+- PromQL 쿼리 지원
+- 실시간 + 과거 데이터 통합 뷰
+
+**4. Thanos Compactor**
+- S3 블록 압축 및 다운샘플링
+- 보존 정책 적용 (30일/90일/365일)
+- 스토리지 비용 최적화
+
+### 데이터 보존 정책
+- **Raw 데이터**: 30일 (5분 해상도)
+- **5분 다운샘플**: 90일
+- **1시간 다운샘플**: 365일
+
+### S3 수명 주기
+- **90일 후**: Glacier로 이동
+- **365일 후**: 자동 삭제
+
+### IAM 권한
+- **EKS Pod Identity** 사용
+- Prometheus와 Thanos 컴포넌트가 S3 접근
+- 최소 권한 원칙 적용 (ListBucket, GetObject, PutObject)
+
+### 접속 정보
+- **Thanos Query UI**: https://thanos.heeyun.net
+- **S3 버킷**: `dev-cluster-thanos-metrics`
+
+### 사용 방법
+1. Thanos UI 접속
+2. Graph 탭에서 PromQL 쿼리 입력
+3. 시간 범위를 과거로 설정하여 S3 데이터 조회
+4. Store Filter에서 데이터 소스 선택 가능
+
 ## 다음 작업: Fluent Bit + OpenSearch 로그 수집
 
 ### 작업 순서
@@ -51,8 +141,9 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 |--------|-----|------|
 | ArgoCD | https://argocd.heeyun.net | GitOps 배포 도구 |
 | Grafana | https://grafana.heeyun.net | 모니터링 대시보드 |
-| Prometheus | https://prometheus.heeyun.net | 메트릭 수집 |
+| Prometheus | https://prometheus.heeyun.net | 메트릭 수집 (OIDC 인증) |
 | AlertManager | https://alertmanager.heeyun.net | 알림 관리 |
+| **Thanos** | https://thanos.heeyun.net | 장기 메트릭 저장/조회 |
 | **Keycloak** | https://keycloak.heeyun.net | IAM/SSO 솔루션 |
 
 ## � 프리소스 사용량
@@ -69,6 +160,9 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 | **monitoring**   | Prometheus                | 500m     | 1Gi         | 1        | 2Gi         |
 | **monitoring**   | Grafana                   | 200m     | 256Mi       | 500m     | 512Mi       |
 | **monitoring**   | AlertManager              | 100m     | 128Mi       | 200m     | 256Mi       |
+| **monitoring**   | Thanos Query              | 200m     | 256Mi       | 500m     | 512Mi       |
+| **monitoring**   | Thanos Store Gateway      | 200m     | 512Mi       | 500m     | 1Gi         |
+| **monitoring**   | Thanos Compactor          | 200m     | 512Mi       | 500m     | 1Gi         |
 | **keycloak**     | Keycloak                  | 500m     | 512Mi       | 1        | 1Gi         |
 | **keycloak**     | PostgreSQL                | 250m     | 256Mi       | 500m     | 512Mi       |
 | **argocd**       | Application Controller    | 250m     | 256Mi       | 500m     | 512Mi       |
@@ -151,6 +245,7 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 - **aws-load-balancer-controller.tf**: Helm으로 설치하는 ALB/NLB 컨트롤러
 - **argocd.tf**: GitOps 배포 도구 (Helm)
 - **prometheus.tf**: 모니터링 스택 - Prometheus, Grafana, AlertManager (Helm)
+- **thanos.tf**: 장기 메트릭 저장 - Thanos 컴포넌트, S3 버킷, IAM 권한 (Helm + Terraform)
 - **keycloak.tf**: IAM/SSO 솔루션 - Keycloak + PostgreSQL (Helm + Kubernetes)
 
 **기타 설정:**

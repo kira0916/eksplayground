@@ -1,5 +1,9 @@
 # Prometheus 설정
 prometheus:
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "${thanos_role_arn}"
+  
   prometheusSpec:
     retention: "30d"
     storageSpec:
@@ -17,19 +21,44 @@ prometheus:
       requests:
         cpu: "500m"
         memory: "1Gi"
+    
+    # Thanos Sidecar 설정
+    thanos:
+      image: quay.io/thanos/thanos:v0.36.1
+      version: v0.36.1
+      objectStorageConfig:
+        existingSecret:
+          name: ${thanos_secret_name}
+          key: ${thanos_secret_key}
+    
+    # Secret 마운트
+    secrets:
+      - ${thanos_secret_name}
+    
+    # 외부 레이블 (Thanos에서 Prometheus 구분용)
+    externalLabels:
+      cluster: dev-cluster
+      region: ap-northeast-2
   
   # Prometheus Ingress 설정
   ingress:
     enabled: true
     ingressClassName: "alb"
     annotations:
-      alb.ingress.kubernetes.io/group.name: "monitoring"
+      alb.ingress.kubernetes.io/group.name: "eks-services"
       alb.ingress.kubernetes.io/scheme: "internet-facing"
       alb.ingress.kubernetes.io/target-type: "ip"
       alb.ingress.kubernetes.io/certificate-arn: "${certificate_arn}"
       alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
       alb.ingress.kubernetes.io/ssl-redirect: "443"
       external-dns.alpha.kubernetes.io/hostname: "prometheus.heeyun.net"
+      # Keycloak OIDC 인증
+      alb.ingress.kubernetes.io/auth-type: "oidc"
+      alb.ingress.kubernetes.io/auth-idp-oidc: '{"issuer":"https://keycloak.heeyun.net/realms/master","authorizationEndpoint":"https://keycloak.heeyun.net/realms/master/protocol/openid-connect/auth","tokenEndpoint":"https://keycloak.heeyun.net/realms/master/protocol/openid-connect/token","userInfoEndpoint":"https://keycloak.heeyun.net/realms/master/protocol/openid-connect/userinfo","secretName":"prometheus-oidc-secret"}'
+      alb.ingress.kubernetes.io/auth-scope: "openid profile email"
+      alb.ingress.kubernetes.io/auth-on-unauthenticated-request: "authenticate"
+      alb.ingress.kubernetes.io/auth-session-cookie: "AWSELBAuthSessionCookie"
+      alb.ingress.kubernetes.io/auth-session-timeout: "3600"
     hosts: ["prometheus.heeyun.net"]
     paths: ["/"]
     pathType: Prefix
@@ -56,7 +85,7 @@ grafana:
     enabled: true
     ingressClassName: "alb"
     annotations:
-      alb.ingress.kubernetes.io/group.name: "monitoring"
+      alb.ingress.kubernetes.io/group.name: "eks-services"
       alb.ingress.kubernetes.io/scheme: "internet-facing"
       alb.ingress.kubernetes.io/target-type: "ip"
       alb.ingress.kubernetes.io/certificate-arn: "${certificate_arn}"
@@ -90,7 +119,7 @@ alertmanager:
     enabled: true
     ingressClassName: "alb"
     annotations:
-      alb.ingress.kubernetes.io/group.name: "monitoring"
+      alb.ingress.kubernetes.io/group.name: "eks-services"
       alb.ingress.kubernetes.io/scheme: "internet-facing"
       alb.ingress.kubernetes.io/target-type: "ip"
       alb.ingress.kubernetes.io/certificate-arn: "${certificate_arn}"

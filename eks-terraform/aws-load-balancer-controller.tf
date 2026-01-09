@@ -221,3 +221,41 @@ resource "helm_release" "aws_load_balancer_controller" {
     aws_iam_role_policy_attachment.aws_load_balancer_controller
   ]
 }
+
+
+# AWS Load Balancer Controller가 monitoring 네임스페이스의 Secret을 읽을 수 있도록 RBAC 설정
+resource "kubernetes_role" "alb_controller_secret_reader" {
+  metadata {
+    name      = "alb-controller-secret-reader"
+    namespace = "monitoring"
+  }
+
+  rule {
+    api_groups = [""]
+    resources  = ["secrets"]
+    verbs      = ["get", "list"]
+  }
+
+  depends_on = [kubernetes_namespace.monitoring]
+}
+
+resource "kubernetes_role_binding" "alb_controller_secret_reader" {
+  metadata {
+    name      = "alb-controller-secret-reader"
+    namespace = "monitoring"
+  }
+
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "Role"
+    name      = kubernetes_role.alb_controller_secret_reader.metadata[0].name
+  }
+
+  subject {
+    kind      = "ServiceAccount"
+    name      = "aws-load-balancer-controller"
+    namespace = "kube-system"
+  }
+
+  depends_on = [kubernetes_role.alb_controller_secret_reader]
+}

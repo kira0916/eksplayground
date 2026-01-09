@@ -5,7 +5,7 @@
     "context": ".."
   },
   "mounts": [
-    "source=C:\\Users\\채희윤\\.aws,target=/root/.aws,type=bind,consistency=cached"
+    "source=C:\\Users\\채희윤\\.aws,target=/home/vscode/.aws,type=bind"
   ],
   "remoteEnv": {
     "AWS_REGION": "ap-northeast-2",

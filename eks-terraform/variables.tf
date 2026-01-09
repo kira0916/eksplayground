@@ -109,3 +109,30 @@ variable "keycloak_version" {
   type        = string
   default     = "25.2.0"
 }
+
+# Prometheus OIDC 인증 설정
+variable "prometheus_oidc_client_id" {
+  description = "Prometheus Keycloak OIDC Client ID"
+  type        = string
+  default     = "prometheus-client"
+}
+
+variable "prometheus_oidc_client_secret" {
+  description = "Prometheus Keycloak OIDC Client Secret"
+  type        = string
+  sensitive   = true
+}
+
+# Thanos 설정
+variable "thanos_chart_version" {
+  description = "Thanos Helm 차트 버전"
+  type        = string
+  default     = "17.3.0"
+}
+
+# Prometheus Stack 설정
+variable "prometheus_stack_chart_version" {
+  description = "kube-prometheus-stack Helm 차트 버전"
+  type        = string
+  default     = "65.1.1"
+}

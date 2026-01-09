@@ -1,0 +1,157 @@
+# Object Storage 설정
+objstoreConfig: |-
+  type: s3
+  config:
+    bucket: ${bucket_name}
+    endpoint: s3.${region}.amazonaws.com
+    region: ${region}
+
+# 이미지 설정 (공식 Thanos 이미지 사용)
+image:
+  registry: quay.io
+  repository: thanos/thanos
+  tag: v0.36.1
+
+# Query 컴포넌트 (통합 쿼리 인터페이스)
+query:
+  enabled: true
+  replicaCount: 2
+  
+  serviceAccount:
+    create: false
+    name: thanos
+  
+  # Prometheus Sidecar endpoint 설정
+  stores:
+    - "dnssrv+_grpc._tcp.prometheus-operated.monitoring.svc.cluster.local"
+  
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+  
+  # Ingress 설정 (UI 접근)
+  ingress:
+    enabled: true
+    ingressClassName: alb
+    hostname: thanos.heeyun.net
+    pathType: Prefix
+    annotations:
+      alb.ingress.kubernetes.io/group.name: "eks-services"
+      alb.ingress.kubernetes.io/scheme: "internet-facing"
+      alb.ingress.kubernetes.io/target-type: "ip"
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: "/-/healthy"
+      alb.ingress.kubernetes.io/success-codes: "200"
+      external-dns.alpha.kubernetes.io/hostname: "thanos.heeyun.net"
+
+# Query Frontend (쿼리 캐싱 및 분산)
+queryFrontend:
+  enabled: true
+  replicaCount: 1
+  
+  serviceAccount:
+    create: false
+    name: thanos
+  
+  resources:
+    limits:
+      cpu: 300m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+# Bucket Web (S3 브라우저)
+bucketweb:
+  enabled: true
+  replicaCount: 1
+  
+  serviceAccount:
+    create: false
+    name: thanos
+  
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+# Compactor (데이터 압축 및 다운샘플링)
+compactor:
+  enabled: true
+  
+  serviceAccount:
+    create: false
+    name: thanos
+  
+  persistence:
+    enabled: true
+    storageClass: "gp3"
+    size: 20Gi
+  
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 200m
+      memory: 512Mi
+  
+  # 다운샘플링 설정
+  retentionResolutionRaw: 30d
+  retentionResolution5m: 90d
+  retentionResolution1h: 365d
+
+# Store Gateway (S3에서 메트릭 조회)
+storegateway:
+  enabled: true
+  replicaCount: 1
+  
+  serviceAccount:
+    create: false
+    name: thanos
+  
+  persistence:
+    enabled: true
+    storageClass: "gp3"
+    size: 10Gi
+  
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 200m
+      memory: 512Mi
+
+# Ruler (알림 규칙 평가)
+ruler:
+  enabled: false  # 필요시 활성화
+
+# Receive (원격 쓰기 수신)
+receive:
+  enabled: false  # Prometheus Sidecar 사용
+
+# Metrics 설정
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+
+# ServiceAccount 설정
+serviceAccount:
+  create: false
+  name: thanos
+
+# 전역 설정
+global:
+  storageClass: "gp3"
+  security:
+    allowInsecureImages: true
