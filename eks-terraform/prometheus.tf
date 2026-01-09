@@ -36,6 +36,8 @@ resource "helm_release" "kube_prometheus_stack" {
       thanos_secret_name = kubernetes_secret.thanos_objstore.metadata[0].name
       thanos_secret_key  = "objstore.yml"
       thanos_role_arn    = aws_iam_role.thanos.arn
+      thanos_image       = "${var.thanos_image_registry}/${var.thanos_image_repository}:${var.thanos_image_tag}"
+      thanos_version     = var.thanos_image_tag
     })
   ]
 

@@ -24,8 +24,8 @@ prometheus:
     
     # Thanos Sidecar 설정
     thanos:
-      image: quay.io/thanos/thanos:v0.36.1
-      version: v0.36.1
+      image: ${thanos_image}
+      version: ${thanos_version}
       objectStorageConfig:
         existingSecret:
           name: ${thanos_secret_name}

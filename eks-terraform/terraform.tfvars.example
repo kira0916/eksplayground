@@ -50,4 +50,7 @@ prometheus_oidc_client_secret = "mo8VfnlgbyRzLSxL2gNj0ndGXC0IoDOd"
 prometheus_stack_chart_version = "65.1.1"
 
 # Thanos 설정
-thanos_chart_version = "17.3.0"
+thanos_chart_version     = "17.3.0"
+thanos_image_registry    = "quay.io"
+thanos_image_repository  = "thanos/thanos"
+thanos_image_tag         = "v0.36.1"

@@ -130,6 +130,24 @@ variable "thanos_chart_version" {
   default     = "17.3.0"
 }
 
+variable "thanos_image_registry" {
+  description = "Thanos 이미지 레지스트리"
+  type        = string
+  default     = "quay.io"
+}
+
+variable "thanos_image_repository" {
+  description = "Thanos 이미지 리포지토리"
+  type        = string
+  default     = "thanos/thanos"
+}
+
+variable "thanos_image_tag" {
+  description = "Thanos 이미지 태그"
+  type        = string
+  default     = "v0.36.1"
+}
+
 # Prometheus Stack 설정
 variable "prometheus_stack_chart_version" {
   description = "kube-prometheus-stack Helm 차트 버전"
