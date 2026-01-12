@@ -1,0 +1,178 @@
+# 예시: 간단한 웹 애플리케이션 배포
+# kubectl apply -f k8s-manifests/example-app.yaml
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: example
+  labels:
+    name: example
+    environment: dev
+
+---
+# ConfigMap: 애플리케이션 설정
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: example
+data:
+  APP_ENV: "development"
+  LOG_LEVEL: "info"
+  DATABASE_HOST: "postgres.example.svc.cluster.local"
+
+---
+# Secret: 민감한 정보 (실제로는 외부 Secret 관리 도구 사용 권장)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+  namespace: example
+type: Opaque
+stringData:
+  DATABASE_PASSWORD: "changeme"
+  API_KEY: "your-api-key-here"
+
+---
+# Deployment: 애플리케이션 Pod 관리
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-app
+  namespace: example
+  labels:
+    app: example-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: example-app
+  template:
+    metadata:
+      labels:
+        app: example-app
+    spec:
+      containers:
+      - name: app
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+          name: http
+        
+        # ConfigMap에서 환경변수 가져오기
+        envFrom:
+        - configMapRef:
+            name: app-config
+        
+        # Secret에서 환경변수 가져오기
+        env:
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secret
+              key: DATABASE_PASSWORD
+        
+        # 리소스 제한
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+        
+        # Health Check
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+
+---
+# Service: 클러스터 내부 통신
+apiVersion: v1
+kind: Service
+metadata:
+  name: example-app
+  namespace: example
+  labels:
+    app: example-app
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 80
+    protocol: TCP
+    name: http
+  selector:
+    app: example-app
+
+---
+# Ingress: 외부 노출 (ALB 사용)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: example-app
+  namespace: example
+  annotations:
+    # AWS Load Balancer Controller 설정
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    
+    # SSL 인증서 (ACM ARN - terraform.tfvars의 인증서 사용)
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:ACCOUNT_ID:certificate/CERT_ID
+    
+    # ExternalDNS 자동 DNS 등록
+    external-dns.alpha.kubernetes.io/hostname: example.heeyun.net
+spec:
+  ingressClassName: alb
+  rules:
+  - host: example.heeyun.net
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: example-app
+            port:
+              number: 80
+
+---
+# HorizontalPodAutoscaler: 자동 스케일링
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: example-app
+  namespace: example
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: example-app
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
