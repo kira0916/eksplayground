@@ -10,8 +10,8 @@ spec:
   
   # Git 저장소 설정 (이 저장소를 사용)
   source:
-    repoURL: https://github.com/YOUR_USERNAME/EKS_Playground.git  # 실제 Git 저장소 URL로 변경
-    targetRevision: main  # 또는 master
+    repoURL: https://github.com/kira0916/eksplayground.git
+    targetRevision: master
     path: k8s-manifests/simple-webpage
   
   # 배포 대상 클러스터
