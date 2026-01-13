@@ -31,11 +31,11 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 - **IAM Module**: ~> 5.0 (`addons.tf`)
 
 ### Helm Charts
-- **kube-prometheus-stack**: 65.1.1 (`terraform.tfvars`)
-- **ArgoCD**: 5.51.6 (`terraform.tfvars`)
-- **AWS Load Balancer Controller**: 1.8.2 (`terraform.tfvars`)
+- **kube-prometheus-stack**: 77.10.0 (`terraform.tfvars`) ✅ 최신
+- **ArgoCD**: 8.5.7 (`terraform.tfvars`) ✅ 최신
+- **AWS Load Balancer Controller**: 1.17.0 (App: v2.17.0) (`terraform.tfvars`) ✅ 최신
 - **Keycloak**: 25.0.0 (App: 26.3.2) (`terraform.tfvars`)
-- **Thanos**: 17.3.0 (App: 0.39.2) (`terraform.tfvars`)
+- **Thanos**: 17.3.1 (App: v0.40.1) (`terraform.tfvars`) ✅ 최신
 
 ### EKS Addons
 - **Kubernetes**: 1.34 (`terraform.tfvars`)
@@ -48,19 +48,80 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 
 ## 📋 다음 작업
 
-### 1. 버전 업데이트 (우선순위: 높음)
+### 0. 노드 그룹 AMI 업데이트
 
-> 2026년 1월 기준 최신 버전으로 업데이트 필요
+EKS 노드 그룹에 새로운 AMI 릴리스가 나오면 Terraform으로 업데이트할 수 있습니다.
 
-#### 업데이트 대상
+#### 업데이트 방법
+
+```bash
+cd eks-terraform
+
+# 1. 현재 AMI 버전 확인
+terraform state show 'module.eks.module.eks_managed_node_group["main"].aws_eks_node_group.this[0]' | grep release_version
+
+# 2. 최신 AMI로 업데이트 (자동 감지)
+terraform apply
+
+# 3. 업데이트 진행 상황 확인
+aws eks describe-nodegroup \
+  --cluster-name dev-cluster \
+  --nodegroup-name <nodegroup-name> \
+  --query 'nodegroup.health'
+```
+
+#### 업데이트 동작 방식
+- **Rolling Update**: 한 번에 1개의 노드만 업데이트 (가장 안전한 방식)
+- **자동 감지**: `ami_release_version`을 명시하지 않으면 최신 AMI 자동 사용
+- **안전성**: 새 노드가 Ready 상태가 되면 기존 노드 종료
+
+#### 주의사항
+- ⚠️ 업데이트 중 일시적으로 노드 수가 증가할 수 있음 (최대 +1개)
+- ⚠️ Pod가 재스케줄링되므로 PDB(Pod Disruption Budget) 설정 권장
+- ⚠️ 업데이트 시간: 노드당 약 5-10분 소요 (총 20-40분, 4개 노드 기준)
+
+---
+
+### 1. ✅ 버전 업데이트 완료 (2026-01-13)
+
+> 주요 컴포넌트를 최신 버전으로 업데이트 완료
+
+#### 업데이트 완료 항목
+
+| 항목 | 이전 버전 | 현재 버전 | 상태 |
+|------|----------|----------|------|
+| **kube-prometheus-stack** | 65.1.1 | 77.10.0 | ✅ 완료 |
+| **ArgoCD** | 5.51.6 | 8.5.7 | ✅ 완료 |
+| **AWS Load Balancer Controller** | 1.8.2 | 1.17.0 (v2.17.0) | ✅ 완료 |
+| **Thanos** | 17.3.0 (v0.36.1) | 17.3.1 (v0.40.1) | ✅ 완료 |
+
+#### 주요 변경사항
+
+**kube-prometheus-stack (65.1.1 → 77.10.0)**
+- Prometheus Operator 업데이트
+- Grafana 최신 버전 포함
+- 새로운 대시보드 및 알림 규칙 추가
+
+**ArgoCD (5.51.6 → 8.5.7)**
+- Redis 보안 강화 (자동 비밀번호 생성)
+- `argocd-redis-secret-init` Job 추가
+- UI 및 성능 개선
+
+**AWS Load Balancer Controller (1.8.2 → 1.17.0)**
+- IAM 권한 추가: `DescribeListenerAttributes`
+- 새로운 CRD 추가: `albtargetcontrolconfigs`, `globalaccelerators`
+- Gateway API 지원 개선
+
+**Thanos (17.3.0 → 17.3.1, v0.36.1 → v0.40.1)**
+- 성능 개선 및 버그 수정
+- 쿼리 최적화
+
+#### 남은 업데이트 대상
 
 | 항목 | 현재 버전 | 최신 버전 | 파일 위치 | 비고 |
 |------|----------|----------|----------|------|
 | **Terraform EKS Module** | ~> 20.0 | ~> 21.0 | `eks.tf` | 메이저 업데이트 (AWS Provider 6.0 지원) |
 | **Terraform VPC Module** | ~> 5.0 | ~> 6.0 | `vpc.tf` | 메이저 업데이트 |
-| **kube-prometheus-stack** | 65.1.1 | 77.10.0 | `terraform.tfvars` | 12개 버전 차이 |
-| **ArgoCD** | 5.51.6 | 8.5.7 | `terraform.tfvars` | 메이저 업데이트 (설정 변경 가능) |
-| **AWS Load Balancer Controller** | 1.8.2 | 2.17.0 | `terraform.tfvars` | 메이저 업데이트 (CRD 변경 주의) |
 
 #### 업데이트 순서
 
@@ -163,6 +224,7 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 | AlertManager | https://alertmanager.heeyun.net | 알림 관리 |
 | **Thanos** | https://thanos.heeyun.net | 장기 메트릭 저장/조회 |
 | **Keycloak** | https://keycloak.heeyun.net | IAM/SSO 솔루션 |
+| **Simple Webpage** | https://demo.heeyun.net | ArgoCD 배포 데모 |
 
 ## � 프리소스 사용량
 
@@ -233,8 +295,18 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 │   └── keycloak.tf                        # Keycloak IAM/SSO (Helm)
 │
 └── k8s-manifests/                        # Kubernetes 매니페스트 파일들
+    ├── argocd-apps/                      # ArgoCD Application 정의
+    │   └── simple-webpage-app.yaml       # Simple Webpage 앱 배포 설정
+    ├── simple-webpage/                   # ArgoCD로 배포되는 웹페이지
+    │   ├── namespace.yaml                # 네임스페이스
+    │   ├── configmap.yaml                # HTML 컨텐츠
+    │   ├── deployment.yaml               # Nginx 배포
+    │   ├── service.yaml                  # 서비스
+    │   ├── ingress.yaml                  # ALB Ingress (공유 ALB 사용)
+    │   └── README.md                     # 배포 가이드
     ├── external-dns-config.yaml          # ExternalDNS 설정
-    └── test-external-dns.yaml            # DNS 테스트용 매니페스트
+    ├── test-external-dns.yaml            # DNS 테스트용 매니페스트
+    └── example-app.yaml                  # 예제 애플리케이션 (참고용)
 ```
 
 ### 파일별 역할
@@ -299,3 +371,246 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 ### 접속 정보
 - **URL**: https://keycloak.heeyun.net
 - **Admin Console**: https://keycloak.heeyun.net/admin/master/console/
+
+
+## 🔄 ArgoCD GitOps 배포
+
+### Private Git 저장소 연동
+
+ArgoCD가 Private GitHub 저장소에 접근하도록 설정되어 있습니다.
+
+#### 저장소 인증 설정
+
+```bash
+# GitHub Personal Access Token 생성
+# https://github.com/settings/tokens
+# 권한: repo (전체)
+
+# ArgoCD에 저장소 Secret 생성
+kubectl create secret generic private-repo \
+  --from-literal=type=git \
+  --from-literal=url=https://github.com/kira0916/eksplayground.git \
+  --from-literal=username=kira0916 \
+  --from-literal=password=<GITHUB_TOKEN> \
+  --namespace=argocd \
+  --dry-run=client -o yaml | kubectl apply -f -
+
+# Secret에 ArgoCD 라벨 추가
+kubectl label secret private-repo -n argocd \
+  argocd.argoproj.io/secret-type=repository --overwrite
+```
+
+#### 저장소 확인
+
+```bash
+# ArgoCD에 등록된 저장소 확인
+kubectl get secret -n argocd -l argocd.argoproj.io/secret-type=repository
+
+# ArgoCD UI에서 확인
+# Settings > Repositories
+```
+
+### Simple Webpage 배포 예제
+
+`k8s-manifests/simple-webpage/` 디렉토리에 ArgoCD로 배포되는 간단한 웹페이지 예제가 있습니다.
+
+#### 배포 방법
+
+```bash
+# ArgoCD Application 생성
+kubectl apply -f k8s-manifests/argocd-apps/simple-webpage-app.yaml
+
+# 배포 상태 확인
+kubectl get application -n argocd
+kubectl get pods -n simple-webpage
+kubectl get ingress -n simple-webpage
+```
+
+#### GitOps 워크플로우
+
+1. **코드 수정**: `k8s-manifests/simple-webpage/configmap.yaml`의 HTML 수정
+2. **Git 커밋**: `git add . && git commit -m "Update webpage"`
+3. **Git 푸시**: `git push origin master`
+4. **자동 배포**: ArgoCD가 변경사항을 감지하고 자동 배포 (약 3분 이내)
+
+#### 주요 설정
+
+- **자동 동기화**: Git 변경사항 자동 감지 및 배포
+- **자동 복구 (Self-Heal)**: 클러스터에서 수동 변경 시 Git 상태로 복구
+- **자동 정리 (Prune)**: Git에서 삭제된 리소스를 클러스터에서도 삭제
+- **공유 ALB**: 기존 `eks-services` ALB 그룹 사용
+
+### ArgoCD 주요 기능
+
+- **GitOps**: Git을 단일 진실 공급원(Single Source of Truth)으로 사용
+- **자동 동기화**: Git 변경사항을 자동으로 클러스터에 반영
+- **롤백**: Git 히스토리를 통한 쉬운 롤백
+- **멀티 클러스터**: 여러 Kubernetes 클러스터 관리 가능
+- **SSO 통합**: Keycloak과 통합 가능
+
+## 🔐 보안 및 인증
+
+### SSL/TLS 인증서
+
+- **ACM (AWS Certificate Manager)**: 자동 갱신되는 SSL 인증서
+- **도메인**: `*.heeyun.net` (와일드카드)
+- **자동 검증**: Route53 DNS 검증
+
+### IAM 권한
+
+- **IRSA (IAM Roles for Service Accounts)**: Pod별 세밀한 IAM 권한 제어
+  - AWS Load Balancer Controller
+  - ExternalDNS
+  - EBS CSI Driver
+  - Thanos (S3 접근)
+  - Prometheus (AWS 리소스 모니터링)
+
+### 네트워크 보안
+
+- **Private Subnets**: 워커 노드는 Private Subnet에 배치
+- **NAT Gateway**: 아웃바운드 인터넷 접근
+- **Security Groups**: 최소 권한 원칙 적용
+- **ALB**: 인터넷 페이싱 로드 밸런서로 HTTPS 종료
+
+### 인증 및 인가
+
+- **Keycloak**: 중앙 집중식 IAM/SSO
+- **OIDC**: Prometheus, Grafana 등에서 Keycloak 인증 사용
+- **ArgoCD**: 내장 인증 또는 Keycloak SSO 연동 가능
+
+## 📊 모니터링 및 로깅
+
+### 메트릭 수집 (Prometheus Stack)
+
+- **Prometheus**: 메트릭 수집 및 단기 저장 (15일)
+- **Thanos**: 장기 메트릭 저장 (S3) 및 글로벌 쿼리
+- **Grafana**: 시각화 대시보드
+- **AlertManager**: 알림 관리
+
+### 메트릭 보존 정책
+
+- **Prometheus**: 15일 (로컬 스토리지)
+- **Thanos**: 무제한 (S3 버킷)
+  - Raw 데이터: 30일
+  - 5분 다운샘플링: 90일
+  - 1시간 다운샘플링: 영구 보관
+
+### 주요 대시보드
+
+- **Kubernetes Cluster Monitoring**: 클러스터 전체 리소스 사용량
+- **Node Exporter**: 노드별 상세 메트릭
+- **Pod Monitoring**: Pod별 CPU, 메모리, 네트워크
+- **Persistent Volumes**: 스토리지 사용량
+
+## 🛠️ 운영 가이드
+
+### 일반적인 작업
+
+#### 클러스터 접속
+
+```bash
+# kubeconfig 업데이트
+aws eks update-kubeconfig --region ap-northeast-2 --name dev-cluster
+
+# 클러스터 정보 확인
+kubectl cluster-info
+kubectl get nodes
+```
+
+#### Pod 상태 확인
+
+```bash
+# 모든 네임스페이스의 Pod 확인
+kubectl get pods -A
+
+# 특정 네임스페이스의 Pod 확인
+kubectl get pods -n monitoring
+kubectl get pods -n argocd
+
+# Pod 로그 확인
+kubectl logs -n monitoring <pod-name>
+kubectl logs -n monitoring <pod-name> -f  # 실시간 로그
+```
+
+#### Ingress 및 서비스 확인
+
+```bash
+# 모든 Ingress 확인
+kubectl get ingress -A
+
+# ALB 상태 확인
+kubectl describe ingress -n monitoring kube-prometheus-stack-grafana
+
+# 서비스 확인
+kubectl get svc -A
+```
+
+#### ArgoCD 애플리케이션 관리
+
+```bash
+# 애플리케이션 목록
+kubectl get application -n argocd
+
+# 애플리케이션 상태 확인
+kubectl describe application simple-webpage -n argocd
+
+# 수동 동기화
+kubectl patch application simple-webpage -n argocd \
+  --type merge -p '{"operation":{"initiatedBy":{"username":"admin"},"sync":{"revision":"master"}}}'
+```
+
+### 트러블슈팅
+
+#### Pod가 Pending 상태
+
+```bash
+# Pod 이벤트 확인
+kubectl describe pod <pod-name> -n <namespace>
+
+# 노드 리소스 확인
+kubectl top nodes
+kubectl describe nodes
+```
+
+#### Ingress가 작동하지 않음
+
+```bash
+# ALB Controller 로그 확인
+kubectl logs -n kube-system -l app.kubernetes.io/name=aws-load-balancer-controller
+
+# Ingress 이벤트 확인
+kubectl describe ingress <ingress-name> -n <namespace>
+
+# ALB 생성 확인 (AWS Console 또는 CLI)
+aws elbv2 describe-load-balancers --region ap-northeast-2
+```
+
+#### ArgoCD 동기화 실패
+
+```bash
+# Application 상태 확인
+kubectl get application <app-name> -n argocd -o yaml
+
+# ArgoCD 서버 로그
+kubectl logs -n argocd -l app.kubernetes.io/name=argocd-server
+
+# Git 저장소 연결 확인
+kubectl get secret -n argocd -l argocd.argoproj.io/secret-type=repository
+```
+
+## 📝 참고 자료
+
+### 공식 문서
+
+- [Terraform AWS EKS Module](https://registry.terraform.io/modules/terraform-aws-modules/eks/aws/latest)
+- [AWS Load Balancer Controller](https://kubernetes-sigs.github.io/aws-load-balancer-controller/)
+- [ArgoCD Documentation](https://argo-cd.readthedocs.io/)
+- [Prometheus Operator](https://prometheus-operator.dev/)
+- [Thanos Documentation](https://thanos.io/)
+- [Keycloak Documentation](https://www.keycloak.org/documentation)
+
+### 유용한 링크
+
+- [Kubernetes Best Practices](https://kubernetes.io/docs/concepts/configuration/overview/)
+- [EKS Best Practices Guide](https://aws.github.io/aws-eks-best-practices/)
+- [Helm Chart Hub](https://artifacthub.io/)
