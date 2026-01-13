@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: simple-webpage
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  
+  # Git 저장소 설정 (이 저장소를 사용)
+  source:
+    repoURL: https://github.com/YOUR_USERNAME/EKS_Playground.git  # 실제 Git 저장소 URL로 변경
+    targetRevision: main  # 또는 master
+    path: k8s-manifests/simple-webpage
+  
+  # 배포 대상 클러스터
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: simple-webpage
+  
+  # 동기화 정책
+  syncPolicy:
+    automated:
+      prune: true      # 삭제된 리소스 자동 제거
+      selfHeal: true   # Git과 다르면 자동 복구
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true  # 네임스페이스 자동 생성
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

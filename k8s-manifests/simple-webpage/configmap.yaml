@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: webpage-html
+  namespace: simple-webpage
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="ko">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Simple Webpage - ArgoCD Demo</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+            body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                min-height: 100vh;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 20px;
+            }
+            .container {
+                background: white;
+                border-radius: 20px;
+                padding: 60px 40px;
+                box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+                max-width: 600px;
+                text-align: center;
+            }
+            h1 {
+                color: #667eea;
+                font-size: 2.5em;
+                margin-bottom: 20px;
+            }
+            .subtitle {
+                color: #666;
+                font-size: 1.2em;
+                margin-bottom: 30px;
+            }
+            .info-box {
+                background: #f8f9fa;
+                border-left: 4px solid #667eea;
+                padding: 20px;
+                margin: 20px 0;
+                text-align: left;
+            }
+            .info-box h3 {
+                color: #667eea;
+                margin-bottom: 10px;
+            }
+            .info-box p {
+                color: #555;
+                line-height: 1.6;
+            }
+            .badge {
+                display: inline-block;
+                background: #667eea;
+                color: white;
+                padding: 8px 16px;
+                border-radius: 20px;
+                margin: 5px;
+                font-size: 0.9em;
+            }
+            .footer {
+                margin-top: 30px;
+                color: #999;
+                font-size: 0.9em;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>🚀 Simple Webpage</h1>
+            <p class="subtitle">ArgoCD로 배포된 웹페이지입니다</p>
+            
+            <div class="info-box">
+                <h3>📦 배포 정보</h3>
+                <p><strong>클러스터:</strong> EKS dev-cluster</p>
+                <p><strong>네임스페이스:</strong> simple-webpage</p>
+                <p><strong>배포 도구:</strong> ArgoCD</p>
+            </div>
+            
+            <div class="info-box">
+                <h3>🛠️ 기술 스택</h3>
+                <div>
+                    <span class="badge">Kubernetes</span>
+                    <span class="badge">ArgoCD</span>
+                    <span class="badge">AWS EKS</span>
+                    <span class="badge">Nginx</span>
+                    <span class="badge">ALB</span>
+                </div>
+            </div>
+            
+            <div class="footer">
+                <p>Deployed with ❤️ using GitOps</p>
+            </div>
+        </div>
+    </body>
+    </html>
