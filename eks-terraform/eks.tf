@@ -51,9 +51,15 @@ module "eks" {
 
       disk_size = 20
 
-      # AMI 자동 업데이트 설정
-      ami_type        = "AL2023_x86_64_STANDARD"
-      ami_release_version = null  # 최신 AMI 사용
+      # AMI 설정
+      ami_type = "AL2023_x86_64_STANDARD"
+      # ami_release_version을 명시하지 않으면 최신 AMI 사용
+      # 업데이트 방법: terraform apply 실행 시 자동으로 최신 AMI 감지
+      
+      # 업데이트 전략 설정 (안전한 Rolling Update)
+      update_config = {
+        max_unavailable = 1  # 동시에 업데이트할 노드 수 (1개씩)
+      }
 
       labels = {
         role = "worker"

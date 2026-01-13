@@ -25,7 +25,7 @@ pod_identity_agent_version = "v1.3.10-eksbuild.1"
 external_dns_domain_filters = ["heeyun.net"]
 
 # AWS Load Balancer Controller 설정
-aws_load_balancer_controller_version = "1.8.2"
+aws_load_balancer_controller_version = "1.17.0"
 
 # ACM 인증서 설정 (여러 도메인 지원)
 acm_certificates = {
@@ -37,7 +37,7 @@ acm_certificates = {
 }  
 
 # ArgoCD 설정
-argocd_chart_version = "5.51.6"  # Chart 버전
+argocd_chart_version = "8.5.7"  # Chart 버전
 argocd_domain        = "argocd.heeyun.net"
 # Keycloak 설정
 keycloak_version = "25.0.0"
@@ -47,7 +47,7 @@ prometheus_oidc_client_id     = "prometheus-client"
 prometheus_oidc_client_secret = "mo8VfnlgbyRzLSxL2gNj0ndGXC0IoDOd"
 
 # Prometheus Stack 설정
-prometheus_stack_chart_version = "65.1.1"
+prometheus_stack_chart_version = "77.10.0"
 
 # Thanos 설정
 thanos_chart_version     = "17.3.0"
