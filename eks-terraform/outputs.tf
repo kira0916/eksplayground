@@ -81,3 +81,26 @@ output "aws_load_balancer_controller_status" {
 }
 
 
+
+# VPC Endpoints
+output "s3_vpc_endpoint_id" {
+  description = "S3 VPC Gateway Endpoint ID"
+  value       = aws_vpc_endpoint.s3.id
+}
+
+output "s3_vpc_endpoint_prefix_list_id" {
+  description = "S3 VPC Endpoint Prefix List ID (Route Table에서 사용)"
+  value       = aws_vpc_endpoint.s3.prefix_list_id
+}
+
+output "vpc_endpoints_info" {
+  description = "VPC Endpoints 정보"
+  value = {
+    s3 = {
+      id              = aws_vpc_endpoint.s3.id
+      service_name    = aws_vpc_endpoint.s3.service_name
+      state           = aws_vpc_endpoint.s3.state
+      route_table_ids = aws_vpc_endpoint.s3.route_table_ids
+    }
+  }
+}

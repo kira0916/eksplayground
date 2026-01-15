@@ -72,6 +72,8 @@ resource "kubernetes_deployment" "postgresql" {
       }
 
       spec {
+        priority_class_name = kubernetes_priority_class_v1.high_priority_stateful.metadata[0].name
+
         container {
           name  = "postgresql"
           image = "postgres:15-alpine"

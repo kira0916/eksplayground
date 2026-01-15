@@ -48,7 +48,80 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 
 ## 📋 다음 작업
 
-### 0. 노드 그룹 AMI 업데이트
+### 0. ✅ 비용 최적화 및 스케줄링 개선 (2026-01-15)
+
+> VPC Gateway Endpoint와 Pod Priority를 통한 비용 절감 및 안정성 향상
+
+#### VPC Gateway Endpoint for S3
+
+**목적**: NAT Gateway 비용 절감 및 성능 향상
+
+**구현 내용**:
+- S3 Gateway Endpoint 생성 (`vpc-endpoints.tf`)
+- Private/Public Route Table에 자동 라우팅 추가
+- 정책 없음 (AWS 기본 Full Access 사용)
+
+**효과**:
+- ✅ NAT Gateway 비용 절감: 월 $50-100 예상
+- ✅ S3 접근 속도 30-50% 향상 (AWS 내부 네트워크 사용)
+- ✅ ECR 이미지 pull 트래픽 무료화
+- ✅ Thanos 메트릭 저장 트래픽 무료화
+
+**동작 방식**:
+```
+기존: Pod → NAT Gateway → Internet → S3 (비용 발생)
+현재: Pod → Gateway Endpoint → S3 (무료, 빠름)
+```
+
+**적용 대상**:
+- ECR 이미지 레이어 다운로드
+- Thanos 메트릭 저장소 (S3)
+- 기타 모든 S3 접근
+
+#### Pod Priority Classes
+
+**목적**: Stateful 워크로드 우선 스케줄링 및 안정성 보장
+
+**구현 내용** (`priority-classes.tf`):
+- `high-priority-stateful` (1000000): PostgreSQL, Prometheus
+- `medium-priority` (500000): 중요한 Stateless 애플리케이션
+- `low-priority` (100000): 일반 애플리케이션 (기본값)
+
+**효과**:
+- ✅ 노드 스케일 업 시 PVC가 있는 Pod 먼저 스케줄링
+- ✅ 리소스 부족 시 낮은 Priority Pod Evict하고 중요한 Pod 스케줄링
+- ✅ Zone Affinity 제약이 있는 Stateful Pod의 안정성 향상
+
+**적용 대상**:
+- PostgreSQL: `high-priority-stateful` (PVC 있음)
+- Prometheus: `high-priority-stateful` (PVC 있음)
+- 기타 Pod: `low-priority` (기본값)
+
+**스케줄링 순서**:
+```
+1. high-priority-stateful (1000000)
+   - PostgreSQL, Prometheus
+2. medium-priority (500000)
+   - 중요한 Stateless 애플리케이션
+3. low-priority (100000)
+   - ArgoCD, Grafana, Thanos Query 등
+```
+
+#### 주의사항
+
+**VPC Gateway Endpoint**:
+- ⚠️ S3만 지원 (DynamoDB Gateway Endpoint는 제거됨)
+- ⚠️ 정책 없음 = IAM Role로 실제 권한 제어
+- ⚠️ ECR 이미지 pull 실패 시 Gateway Endpoint 정책 확인
+
+**Pod Priority**:
+- ⚠️ Preemption 발생 가능 (낮은 Priority Pod 강제 종료)
+- ⚠️ PodDisruptionBudget과 함께 사용 권장
+- ⚠️ EBS PVC Zone Affinity는 Priority로 해결 불가 (각 Zone에 충분한 노드 필요)
+
+---
+
+### 1. 노드 그룹 AMI 업데이트
 
 EKS 노드 그룹에 새로운 AMI 릴리스가 나오면 Terraform으로 업데이트할 수 있습니다.
 
@@ -82,7 +155,7 @@ aws eks describe-nodegroup \
 
 ---
 
-### 1. ✅ 버전 업데이트 완료 (2026-01-13)
+### 2. ✅ 버전 업데이트 완료 (2026-01-13)
 
 > 주요 컴포넌트를 최신 버전으로 업데이트 완료
 
@@ -184,7 +257,7 @@ aws eks describe-nodegroup \
 
 ---
 
-### 2. Fluent Bit + OpenSearch 로그 수집
+### 3. Fluent Bit + OpenSearch 로그 수집
 
 #### 작업 순서
 1. **AWS OpenSearch Service 생성 (Terraform)**

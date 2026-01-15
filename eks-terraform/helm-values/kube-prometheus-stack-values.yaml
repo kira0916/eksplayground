@@ -5,6 +5,9 @@ prometheus:
       eks.amazonaws.com/role-arn: "${thanos_role_arn}"
   
   prometheusSpec:
+    # High priority for stateful workload
+    priorityClassName: "high-priority-stateful"
+    
     retention: "30d"
     
     # AZ 간 균등 분산 (볼륨 위치 고려)
