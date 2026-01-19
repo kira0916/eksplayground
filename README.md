@@ -2,7 +2,7 @@
 
 ## 🏗️ 아키텍처
 
-![EKS Playground Architecture](Infra.png)
+![EKS Playground Architecture](EKS_Infra.png)
 
 전체 인프라 아키텍처는 위 다이어그램을 참고하세요. VPC, EKS 클러스터, 모니터링 스택, GitOps, IAM/SSO, 비용 분석 도구가 포함되어 있습니다.
 
