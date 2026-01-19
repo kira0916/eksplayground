@@ -80,6 +80,9 @@ prometheus:
 grafana:
   adminPassword: "admin123!"
   
+  # High priority for stateful workload
+  priorityClassName: "high-priority-stateful"
+  
   # AZ 간 균등 분산 (볼륨 위치 고려)
   topologySpreadConstraints:
   - maxSkew: 1
@@ -120,6 +123,9 @@ grafana:
 # AlertManager 설정
 alertmanager:
   alertmanagerSpec:
+    # High priority for stateful workload
+    priorityClassName: "high-priority-stateful"
+    
     # AZ 간 균등 분산 (볼륨 위치 고려)
     topologySpreadConstraints:
     - maxSkew: 1

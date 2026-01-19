@@ -148,6 +148,12 @@ variable "thanos_image_tag" {
   default     = "v0.36.1"
 }
 
+variable "kubecost_chart_version" {
+  description = "Kubecost Helm 차트 버전"
+  type        = string
+  default     = "2.8.0"
+}
+
 # Prometheus Stack 설정
 variable "prometheus_stack_chart_version" {
   description = "kube-prometheus-stack Helm 차트 버전"

@@ -104,3 +104,51 @@ output "vpc_endpoints_info" {
     }
   }
 }
+
+# Service URLs
+output "prometheus_url" {
+  description = "Prometheus UI URL"
+  value       = "https://prometheus.heeyun.net"
+}
+
+output "grafana_url" {
+  description = "Grafana UI URL"
+  value       = "https://grafana.heeyun.net"
+}
+
+output "grafana_admin_password" {
+  description = "Grafana admin password"
+  value       = "admin123!"
+  sensitive   = true
+}
+
+output "alertmanager_url" {
+  description = "AlertManager UI URL"
+  value       = "https://alertmanager.heeyun.net"
+}
+
+output "argocd_url" {
+  description = "ArgoCD UI URL"
+  value       = "https://argocd.heeyun.net"
+}
+
+output "argocd_admin_password" {
+  description = "ArgoCD admin password"
+  value       = data.kubernetes_secret.argocd_initial_admin_secret.data["password"]
+  sensitive   = true
+}
+
+output "thanos_query_url" {
+  description = "Thanos Query UI URL"
+  value       = "https://thanos.heeyun.net"
+}
+
+output "thanos_bucket" {
+  description = "Thanos S3 bucket name"
+  value       = aws_s3_bucket.thanos.id
+}
+
+output "kubecost_url" {
+  description = "Kubecost UI URL"
+  value       = "https://kubecost.heeyun.net"
+}

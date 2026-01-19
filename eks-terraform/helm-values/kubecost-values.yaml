@@ -1,0 +1,99 @@
+# Kubecost 설정
+global:
+  # Cluster ID (필수)
+  clusterId: dev-cluster
+  
+  # 기존 Prometheus 사용
+  prometheus:
+    enabled: false
+    fqdn: ${prometheus_url}
+  
+  # Grafana 비활성화 (기존 Grafana 사용)
+  grafana:
+    enabled: false
+    domainName: grafana.heeyun.net
+
+# PVC를 사용하므로 높은 우선순위 설정
+priority:
+  enabled: true
+  name: high-priority-stateful
+
+# Kubecost Frontend
+kubecostFrontend:
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+# Kubecost Cost Analyzer
+kubecostModel:
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "512Mi"
+    limits:
+      cpu: "800m"
+      memory: "1Gi"
+  
+  # AWS 비용 통합 (선택사항)
+  # awsSpotDataRegion: ap-northeast-2
+  # awsSpotDataBucket: ""
+  # awsSpotDataPrefix: ""
+
+# Ingress 설정
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/group.name: "eks-services"
+    alb.ingress.kubernetes.io/scheme: "internet-facing"
+    alb.ingress.kubernetes.io/target-type: "ip"
+    alb.ingress.kubernetes.io/certificate-arn: "${certificate_arn}"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    external-dns.alpha.kubernetes.io/hostname: "kubecost.heeyun.net"
+  hosts:
+    - kubecost.heeyun.net
+  paths:
+    - /
+  pathType: Prefix
+
+# Prometheus 설정 (기존 Prometheus 사용)
+prometheus:
+  server:
+    enabled: false
+  nodeExporter:
+    enabled: false
+  serviceAccounts:
+    nodeExporter:
+      create: false
+  kubeStateMetrics:
+    enabled: false
+
+# NetworkCosts (선택사항 - 네트워크 비용 추적)
+networkCosts:
+  enabled: false
+
+# Service Monitor (Prometheus가 Kubecost 메트릭 수집)
+serviceMonitor:
+  enabled: true
+  additionalLabels:
+    release: kube-prometheus-stack
+
+# Persistent Volume (비용 데이터 저장)
+persistentVolume:
+  enabled: true
+  storageClass: gp3
+  size: 10Gi
+
+# 리소스 제한
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: 800m
+    memory: 1Gi

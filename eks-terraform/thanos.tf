@@ -176,14 +176,3 @@ resource "helm_release" "thanos" {
     helm_release.kube_prometheus_stack
   ]
 }
-
-# Thanos 출력
-output "thanos_bucket" {
-  description = "Thanos S3 버킷 이름"
-  value       = aws_s3_bucket.thanos.id
-}
-
-output "thanos_query_url" {
-  description = "Thanos Query 접속 URL"
-  value       = "https://thanos.heeyun.net"
-}

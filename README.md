@@ -1,7 +1,4 @@
 # EKS Playground
-
-AWS 인프라 및 EKS를 Terraform으로 관리하는 프로젝트
-
 ## 🐳 개발 환경
 
 Dev Container를 사용하여 Terraform, kubectl, Helm, AWS CLI가 포함된 일관된 환경에서 작업합니다.
@@ -36,6 +33,7 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 - **AWS Load Balancer Controller**: 1.17.0 (App: v2.17.0) (`terraform.tfvars`) ✅ 최신
 - **Keycloak**: 25.0.0 (App: 26.3.2) (`terraform.tfvars`)
 - **Thanos**: 17.3.1 (App: v0.40.1) (`terraform.tfvars`) ✅ 최신
+- **Kubecost**: 2.8.0 (App: 2.8.0) (`terraform.tfvars`) ✅ 최신
 
 ### EKS Addons
 - **Kubernetes**: 1.34 (`terraform.tfvars`)
@@ -257,6 +255,131 @@ aws eks describe-nodegroup \
 
 ---
 
+### 4. ✅ Kubecost 비용 분석 도구 배포 (2026-01-19)
+
+> Kubernetes 클러스터의 리소스 비용을 실시간으로 분석하고 최적화 제안을 제공하는 도구
+
+#### 주요 기능
+
+**비용 가시성**:
+- Namespace, Deployment, Pod별 실시간 비용 분석
+- CPU, 메모리, 스토리지, 네트워크 비용 분리
+- 시간대별 비용 추이 분석
+
+**최적화 제안**:
+- 과다 프로비저닝된 리소스 식별
+- 미사용 리소스 탐지
+- 적정 리소스 요청/제한 권장
+
+**멀티 클러스터 지원**:
+- 여러 클러스터의 비용 통합 분석
+- 클러스터 간 비용 비교
+
+#### 구현 내용
+
+**Helm 배포** (`kubecost.tf`):
+- Chart 버전: 2.8.0 (최신 안정 버전)
+- 기존 Prometheus 연동 (중복 설치 방지)
+- 10Gi PVC로 비용 데이터 저장
+
+**우선순위 설정**:
+- `high-priority-stateful` 적용
+- PVC 사용으로 특정 가용영역(ap-northeast-2a)에 고정
+- 노드 리소스 부족 시 낮은 우선순위 Pod evict 가능
+
+**Ingress 설정**:
+- 기존 ALB 공유 (`eks-services` 그룹)
+- HTTPS 자동 리다이렉트
+- ExternalDNS로 Route53 자동 등록
+
+**리소스 할당**:
+- Cost Analyzer: 200m CPU, 512Mi Memory (제한: 800m CPU, 1Gi Memory)
+- Forecasting: 100m CPU, 128Mi Memory (제한: 200m CPU, 256Mi Memory)
+
+#### 초기화 과정
+
+Kubecost는 배포 후 **15-25분** 정도 초기화 시간이 필요해요:
+
+1. **(1/3) Initializing datastore** - 데이터 저장소 초기화
+2. **(2/3) Collecting metrics** - Prometheus에서 메트릭 수집
+3. **(3/3) Processing data** - 비용 데이터 계산
+
+초기화 완료 후 다음 정보를 확인할 수 있어요:
+- Namespace별 월간 예상 비용
+- Pod별 실시간 비용
+- 리소스 효율성 점수
+- 최적화 권장사항
+
+#### 접속 정보
+
+- **URL**: https://kubecost.heeyun.net
+- **초기화 시간**: 15-25분 (첫 배포 시)
+- **데이터 보존**: 15일 (로컬 PVC)
+
+#### 주요 대시보드
+
+**Overview**:
+- 클러스터 전체 월간 비용
+- 비용 추이 그래프
+- 상위 비용 소비 Namespace
+
+**Allocations**:
+- Namespace, Deployment, Pod별 상세 비용
+- CPU, 메모리, 스토리지, 네트워크 비용 분리
+- 커스텀 필터링 및 그룹화
+
+**Savings**:
+- 과다 프로비저닝된 리소스 식별
+- 미사용 PVC 탐지
+- 예상 절감 금액 계산
+
+#### 비용 최적화 팁
+
+**리소스 요청 최적화**:
+```bash
+# Kubecost 권장사항 확인
+# Savings > Right-sizing recommendations
+
+# 예시: Prometheus 리소스 조정
+# 현재: requests 500m CPU, 1Gi Memory
+# 실제 사용: 300m CPU, 600Mi Memory
+# 권장: requests 350m CPU, 700Mi Memory
+```
+
+**미사용 리소스 정리**:
+```bash
+# 미사용 PVC 확인
+kubectl get pvc -A
+
+# 오래된 PVC 삭제
+kubectl delete pvc <pvc-name> -n <namespace>
+```
+
+**노드 타입 최적화**:
+- Kubecost가 워크로드 패턴 분석
+- 적절한 인스턴스 타입 권장
+- Spot 인스턴스 사용 가능 여부 제안
+
+#### 주의사항
+
+- ⚠️ **초기화 시간**: 첫 배포 후 15-25분 대기 필요
+- ⚠️ **PVC 의존성**: ap-northeast-2a 가용영역에 고정됨
+- ⚠️ **Prometheus 연동**: 기존 Prometheus 메트릭 필요
+- ⚠️ **비용 정확도**: AWS 실제 청구서와 5-10% 오차 가능
+
+#### 파일 구조
+
+```
+eks-terraform/
+├── kubecost.tf                          # Kubecost Helm 배포
+├── helm-values/
+│   └── kubecost-values.yaml             # Kubecost 설정
+├── variables.tf                         # kubecost_chart_version 변수
+└── terraform.tfvars                     # 버전: 2.8.0
+```
+
+---
+
 ### 3. Fluent Bit + OpenSearch 로그 수집
 
 #### 작업 순서
@@ -297,14 +420,15 @@ aws eks describe-nodegroup \
 | AlertManager | https://alertmanager.heeyun.net | 알림 관리 |
 | **Thanos** | https://thanos.heeyun.net | 장기 메트릭 저장/조회 |
 | **Keycloak** | https://keycloak.heeyun.net | IAM/SSO 솔루션 |
+| **Kubecost** | https://kubecost.heeyun.net | 클러스터 비용 분석 |
 | **Simple Webpage** | https://demo.heeyun.net | ArgoCD 배포 데모 |
 
 ## � 프리소스 사용량
 
 ### 노드 구성
 - **인스턴스 타입**: t3.medium (2 vCPU, 4GB RAM)
-- **노드 수**: 3개
-- **총 리소스**: 6 vCPU, 12GB RAM
+- **노드 수**: 6개
+- **총 리소스**: 12 vCPU, 24GB RAM
 
 ### 주요 Pod 리소스 요청/제한
 
@@ -316,6 +440,8 @@ aws eks describe-nodegroup \
 | **monitoring**   | Thanos Query              | 200m     | 256Mi       | 500m     | 512Mi       |
 | **monitoring**   | Thanos Store Gateway      | 200m     | 512Mi       | 500m     | 1Gi         |
 | **monitoring**   | Thanos Compactor          | 200m     | 512Mi       | 500m     | 1Gi         |
+| **kubecost**     | Kubecost Cost Analyzer    | 200m     | 512Mi       | 800m     | 1Gi         |
+| **kubecost**     | Kubecost Forecasting      | 100m     | 128Mi       | 200m     | 256Mi       |
 | **keycloak**     | Keycloak                  | 500m     | 512Mi       | 1        | 1Gi         |
 | **keycloak**     | PostgreSQL                | 250m     | 256Mi       | 500m     | 512Mi       |
 | **argocd**       | Application Controller    | 250m     | 256Mi       | 500m     | 512Mi       |
@@ -326,13 +452,14 @@ aws eks describe-nodegroup \
 |------------------|---------------------------|----------|-------------|----------|-------------|
 
 ### 리소스 요약
-- **총 CPU 요청**: ~3.5 vCPU (노드당 약 1.2 vCPU)
-- **총 메모리 요청**: ~4.5GB (노드당 약 1.5GB)
+- **총 CPU 요청**: ~4 vCPU (노드당 약 0.7 vCPU, 6개 노드)
+- **총 메모리 요청**: ~5GB (노드당 약 0.8GB, 6개 노드)
 - **주요 리소스 소비자**:
   1. Prometheus (500m CPU, 1Gi Memory)
   2. Keycloak (500m CPU, 512Mi Memory)
   3. PostgreSQL (250m CPU, 256Mi Memory)
   4. ArgoCD Application Controller (250m CPU, 256Mi Memory)
+  5. Kubecost Cost Analyzer (200m CPU, 512Mi Memory)
 
 > **참고**: 시스템 Pod (kube-proxy, coredns, aws-node, ebs-csi 등)는 별도로 약 1 vCPU, 1GB RAM 사용
 
@@ -350,7 +477,9 @@ aws eks describe-nodegroup \
 │   │   ├── argocd-values.yaml            # ArgoCD 설정
 │   │   ├── aws-load-balancer-controller-values.yaml  # ALB Controller 설정
 │   │   ├── keycloak-values.yaml          # Keycloak 설정
-│   │   └── kube-prometheus-stack-values.yaml         # 모니터링 스택 설정
+│   │   ├── kube-prometheus-stack-values.yaml         # 모니터링 스택 설정
+│   │   ├── thanos-values.yaml            # Thanos 설정
+│   │   └── kubecost-values.yaml          # Kubecost 비용 분석 설정
 │   │
 │   ├── main.tf                            # Provider 및 백엔드 설정
 │   ├── variables.tf                       # 모든 변수 정의
@@ -362,10 +491,14 @@ aws eks describe-nodegroup \
 │   ├── addons.tf                          # EKS Addons (ExternalDNS, EBS CSI Driver)
 │   ├── aws-load-balancer-controller.tf    # AWS Load Balancer Controller (Helm)
 │   ├── storage-class.tf                   # Kubernetes Storage Classes (gp3)
+│   ├── priority-classes.tf               # Pod Priority Classes (Stateful 우선순위)
+│   ├── vpc-endpoints.tf                   # VPC Gateway Endpoints (S3)
 │   ├── acm.tf                             # SSL 인증서 관리 (ACM)
 │   ├── argocd.tf                          # ArgoCD GitOps 도구 (Helm)
 │   ├── prometheus.tf                      # 모니터링 스택 (Helm)
-│   └── keycloak.tf                        # Keycloak IAM/SSO (Helm)
+│   ├── thanos.tf                          # Thanos 장기 메트릭 저장 (Helm)
+│   ├── keycloak.tf                        # Keycloak IAM/SSO (Helm)
+│   └── kubecost.tf                        # Kubecost 비용 분석 (Helm)
 │
 └── k8s-manifests/                        # Kubernetes 매니페스트 파일들
     ├── argocd-apps/                      # ArgoCD Application 정의

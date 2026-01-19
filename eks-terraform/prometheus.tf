@@ -1,4 +1,4 @@
-# Prometheus 네임스페이스 생성
+﻿# Prometheus 네임스페이스 생성
 resource "kubernetes_namespace" "monitoring" {
   metadata {
     name = "monitoring"
@@ -60,26 +60,4 @@ resource "aws_eks_pod_identity_association" "prometheus" {
     module.eks,
     helm_release.kube_prometheus_stack
   ]
-}
-
-# Prometheus 접속 정보 출력
-output "prometheus_url" {
-  description = "Prometheus 접속 URL"
-  value       = "https://prometheus.heeyun.net"
-}
-
-output "grafana_url" {
-  description = "Grafana 접속 URL"
-  value       = "https://grafana.heeyun.net"
-}
-
-output "grafana_admin_password" {
-  description = "Grafana admin 비밀번호"
-  value       = "admin123!"
-  sensitive   = true
-}
-
-output "alertmanager_url" {
-  description = "AlertManager 접속 URL"
-  value       = "https://alertmanager.heeyun.net"
 }

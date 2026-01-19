@@ -87,6 +87,9 @@ bucketweb:
 compactor:
   enabled: true
   
+  # High priority for stateful workload
+  priorityClassName: "high-priority-stateful"
+  
   serviceAccount:
     create: false
     name: thanos
@@ -113,6 +116,9 @@ compactor:
 storegateway:
   enabled: true
   replicaCount: 1
+  
+  # High priority for stateful workload
+  priorityClassName: "high-priority-stateful"
   
   serviceAccount:
     create: false

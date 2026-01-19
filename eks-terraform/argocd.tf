@@ -1,4 +1,4 @@
-# ArgoCD 네임스페이스 생성
+# ArgoCD ?�임?�페?�스 ?�성
 resource "kubernetes_namespace" "argocd" {
   metadata {
     name = "argocd"
@@ -7,7 +7,7 @@ resource "kubernetes_namespace" "argocd" {
   depends_on = [module.eks]
 }
 
-# ArgoCD Helm 설치
+# ArgoCD Helm ?�치
 resource "helm_release" "argocd" {
   name       = "argocd"
   repository = "https://argoproj.github.io/argo-helm"
@@ -27,7 +27,7 @@ resource "helm_release" "argocd" {
   ]
 }
 
-# ArgoCD admin 비밀번호 출력
+# ArgoCD admin 비�?번호 출력
 data "kubernetes_secret" "argocd_initial_admin_secret" {
   metadata {
     name      = "argocd-initial-admin-secret"
@@ -35,15 +35,4 @@ data "kubernetes_secret" "argocd_initial_admin_secret" {
   }
   
   depends_on = [helm_release.argocd]
-}
-
-output "argocd_admin_password" {
-  description = "ArgoCD admin 초기 비밀번호"
-  value       = data.kubernetes_secret.argocd_initial_admin_secret.data["password"]
-  sensitive   = true
-}
-
-output "argocd_url" {
-  description = "ArgoCD 접속 URL"
-  value       = "https://argocd.heeyun.net"
 }
