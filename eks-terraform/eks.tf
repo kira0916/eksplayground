@@ -35,7 +35,26 @@ module "eks" {
   # 클러스터 로깅
   cluster_enabled_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 
-
+  # Fargate Profiles
+  fargate_profiles = {
+    karpenter = {
+      name = "karpenter"
+      selectors = [
+        { namespace = "karpenter" }
+      ]
+    }
+    coredns = {
+      name = "coredns"
+      selectors = [
+        {
+          namespace = "kube-system"
+          labels = {
+            k8s-app = "kube-dns"
+          }
+        }
+      ]
+    }
+  }
 
   # EKS Managed Node Group
   eks_managed_node_groups = {
@@ -76,6 +95,11 @@ module "eks" {
 
   # EKS Access Entry 사용 (ConfigMap 대신)
   enable_cluster_creator_admin_permissions = true
+
+  # Karpenter가 Security Group을 찾을 수 있도록 태그 추가
+  node_security_group_tags = {
+    "karpenter.sh/discovery" = var.cluster_name
+  }
 
   tags = var.tags
 }
