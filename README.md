@@ -21,7 +21,7 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 
 ## 📦 버전 정보
 
-> 모든 버전은 `eks-terraform/terraform.tfvars`에서 중앙 관리됩니다.
+> 모든 버전은 `eks-terraform/terraform.tfvars`에서 관리됩니다.
 
 ### Terraform & Providers
 - **Terraform**: >= 1.0 (`main.tf`)
@@ -53,7 +53,188 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 
 ## 📋 다음 작업
 
-### 0. ✅ 비용 최적화 및 스케줄링 개선 (2026-01-15)
+### 0. ✅ Karpenter 자동 스케일링 배포 (2026-01-23)
+
+> Fargate 기반 Karpenter로 워크로드에 따른 자동 노드 프로비저닝
+
+#### 주요 기능
+
+**자동 노드 프로비저닝**:
+- Pod 스케줄링 실패 시 자동으로 노드 생성
+- 미사용 노드 자동 제거 (Consolidation)
+- On-Demand 및 Spot 인스턴스 지원
+
+**비용 최적화**:
+- 필요한 만큼만 노드 생성 (Pay-as-you-go)
+- Spot 인스턴스 활용으로 최대 90% 비용 절감
+- 빈 노드 자동 제거 (1분 후)
+
+**고가용성**:
+- 다중 AZ 지원 (ap-northeast-2a/b/c)
+- PVC Zone Affinity 자동 처리
+- 노드 장애 시 자동 복구
+
+#### 구현 내용
+
+**Karpenter 설치** (`karpenter.tf`):
+- 버전: 1.8.5 (최신 안정 버전)
+- 인증: IRSA (IAM Roles for Service Accounts)
+- 실행 환경: Fargate (관리형 노드 불필요)
+- DNS 정책: Default (Fargate 호환)
+- Replicas: 1 (테스트 환경)
+
+**⚠️ 중요: Pod Identity vs IRSA**:
+- Pod Identity는 Fargate에서 지원하지 않음
+- Karpenter 모듈이 생성한 IAM Policy를 가져와서 별도 IRSA 생성
+- 순서: Karpenter 모듈 → Policy 생성 → Data Source로 Policy 조회 → IRSA 모듈에 Policy 연결
+- IRSA Role ARN을 Helm values의 `serviceAccount.annotations`에 주입
+
+**NodePool 설정** (`k8s-manifests/karpenter/nodepool.yaml`):
+- 인스턴스 타입: t3.medium (모든 AZ 지원)
+- 용량 타입: On-Demand, Spot
+- 리소스 제한: CPU 1000, Memory 1000Gi
+- Consolidation: 1분 후 빈 노드 제거
+
+**EC2NodeClass 설정** (`k8s-manifests/karpenter/ec2nodeclass.yaml`):
+- AMI: AL2023 (Amazon Linux 2023)
+- 서브넷/보안그룹: `karpenter.sh/discovery` 태그로 자동 선택
+- 볼륨: 20Gi gp3 암호화
+
+**태그 설정**:
+- Private Subnets: `karpenter.sh/discovery=dev-cluster` (`vpc.tf`)
+- Node Security Group: `karpenter.sh/discovery=dev-cluster` (`eks.tf`)
+
+#### 작동 방식
+
+1. **Pod 스케줄링 실패 감지**
+   ```
+   Pod → Pending (리소스 부족) → Karpenter 감지
+   ```
+
+2. **노드 프로비저닝**
+   ```
+   Karpenter → EC2 API → t3.medium 생성 (30-60초)
+   ```
+
+3. **Pod 스케줄링**
+   ```
+   새 노드 Ready → Pod 스케줄링 → Running
+   ```
+
+4. **자동 정리**
+   ```
+   노드 비어있음 (1분) → Karpenter → 노드 종료
+   ```
+
+#### 인스턴스 타입 선택
+
+**t3.medium 선택 이유**:
+- ✅ 모든 AZ 지원 (ap-northeast-2a/b/c)
+- ✅ PVC Zone Affinity 문제 해결
+- ✅ 적절한 리소스 (2 vCPU, 4GB RAM)
+- ✅ 버스트 가능 (CPU 크레딧)
+
+**t3a.medium 제외 이유**:
+- ❌ ap-northeast-2b 미지원
+- ❌ PVC가 2b에 있는 경우 스케줄링 실패
+
+#### 비용 비교
+
+**기존 (EKS Managed Node Group)**:
+- 4x t3.medium 상시 실행
+- 월 비용: ~$120 (24시간 x 30일)
+- 리소스 낭비: 야간/주말 미사용
+
+**Karpenter 도입 후**:
+- 필요 시에만 노드 생성
+- Spot 인스턴스 활용 (70% 할인)
+- 예상 월 비용: ~$40-60 (60-70% 절감)
+
+#### 모니터링
+
+**NodeClaim 확인**:
+```bash
+# Karpenter가 생성한 노드 확인
+kubectl get nodeclaim
+
+# 노드 상세 정보
+kubectl describe nodeclaim <name>
+```
+
+**노드 확인**:
+```bash
+# Karpenter 노드 목록
+kubectl get nodes -l karpenter.sh/nodepool=default
+
+# 노드 리소스 사용량
+kubectl top nodes
+```
+
+**Karpenter 로그**:
+```bash
+# 프로비저닝 로그 확인
+kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter --tail=50
+
+# 실시간 로그
+kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter -f
+```
+
+#### 주의사항
+
+**PVC Zone Affinity**:
+- ⚠️ PVC는 특정 AZ에 고정됨
+- ⚠️ 해당 AZ에서 사용 가능한 인스턴스 타입 필요
+- ✅ t3.medium은 모든 AZ 지원
+
+**Spot 인스턴스**:
+- ⚠️ 2분 전 종료 알림 (Interruption)
+- ⚠️ Stateful 워크로드는 On-Demand 권장
+- ✅ Karpenter가 자동으로 재스케줄링
+
+**Consolidation**:
+- ⚠️ 노드 통합 시 Pod 재스케줄링
+- ⚠️ PodDisruptionBudget 설정 권장
+- ✅ 1분 대기 후 안전하게 제거
+
+**CoreDNS**:
+- ⚠️ Fargate에서 실행 (Karpenter 노드 아님)
+- ⚠️ `dnsPolicy: Default` 필수
+- ✅ Replicas: 1 (테스트 환경)
+
+#### 파일 구조
+
+```
+eks-terraform/
+├── karpenter.tf                         # Karpenter Helm 배포
+├── eks.tf                               # node_security_group_tags 추가
+├── vpc.tf                               # private_subnet_tags 추가
+└── terraform.tfvars                     # 버전: 1.8.5
+
+k8s-manifests/karpenter/
+├── ec2nodeclass.yaml                    # EC2NodeClass 정의
+└── nodepool.yaml                        # NodePool 정의
+```
+
+#### 다음 단계
+
+**Spot 인스턴스 최적화**:
+- Spot Interruption Handler 설정
+- 다양한 인스턴스 타입 추가 (t3.small, t3.large)
+- Spot 가격 모니터링
+
+**리소스 최적화**:
+- NodePool별 워크로드 분리 (Stateful/Stateless)
+- 인스턴스 타입별 비용 분석
+- Consolidation 정책 튜닝
+
+**모니터링 강화**:
+- Karpenter 메트릭 Prometheus 수집
+- Grafana 대시보드 생성
+- 비용 추적 (Kubecost 연동)
+
+---
+
+### 1. ✅ 비용 최적화 및 스케줄링 개선 (2026-01-15)
 
 > VPC Gateway Endpoint와 Pod Priority를 통한 비용 절감 및 안정성 향상
 
@@ -123,40 +304,6 @@ aws eks update-kubeconfig --region <region> --name <cluster-name>
 - ⚠️ Preemption 발생 가능 (낮은 Priority Pod 강제 종료)
 - ⚠️ PodDisruptionBudget과 함께 사용 권장
 - ⚠️ EBS PVC Zone Affinity는 Priority로 해결 불가 (각 Zone에 충분한 노드 필요)
-
----
-
-### 1. 노드 그룹 AMI 업데이트
-
-EKS 노드 그룹에 새로운 AMI 릴리스가 나오면 Terraform으로 업데이트할 수 있습니다.
-
-#### 업데이트 방법
-
-```bash
-cd eks-terraform
-
-# 1. 현재 AMI 버전 확인
-terraform state show 'module.eks.module.eks_managed_node_group["main"].aws_eks_node_group.this[0]' | grep release_version
-
-# 2. 최신 AMI로 업데이트 (자동 감지)
-terraform apply
-
-# 3. 업데이트 진행 상황 확인
-aws eks describe-nodegroup \
-  --cluster-name dev-cluster \
-  --nodegroup-name <nodegroup-name> \
-  --query 'nodegroup.health'
-```
-
-#### 업데이트 동작 방식
-- **Rolling Update**: 한 번에 1개의 노드만 업데이트 (가장 안전한 방식)
-- **자동 감지**: `ami_release_version`을 명시하지 않으면 최신 AMI 자동 사용
-- **안전성**: 새 노드가 Ready 상태가 되면 기존 노드 종료
-
-#### 주의사항
-- ⚠️ 업데이트 중 일시적으로 노드 수가 증가할 수 있음 (최대 +1개)
-- ⚠️ Pod가 재스케줄링되므로 PDB(Pod Disruption Budget) 설정 권장
-- ⚠️ 업데이트 시간: 노드당 약 5-10분 소요 (총 20-40분, 4개 노드 기준)
 
 ---
 
@@ -303,27 +450,8 @@ aws eks describe-nodegroup \
 - Cost Analyzer: 200m CPU, 512Mi Memory (제한: 800m CPU, 1Gi Memory)
 - Forecasting: 100m CPU, 128Mi Memory (제한: 200m CPU, 256Mi Memory)
 
-#### 초기화 과정
 
-Kubecost는 배포 후 **15-25분** 정도 초기화 시간이 필요해요:
-
-1. **(1/3) Initializing datastore** - 데이터 저장소 초기화
-2. **(2/3) Collecting metrics** - Prometheus에서 메트릭 수집
-3. **(3/3) Processing data** - 비용 데이터 계산
-
-초기화 완료 후 다음 정보를 확인할 수 있어요:
-- Namespace별 월간 예상 비용
-- Pod별 실시간 비용
-- 리소스 효율성 점수
-- 최적화 권장사항
-
-#### 접속 정보
-
-- **URL**: https://kubecost.heeyun.net
-- **초기화 시간**: 15-25분 (첫 배포 시)
-- **데이터 보존**: 15일 (로컬 PVC)
-
-#### 주요 대시보드
+### 주요 대시보드
 
 **Overview**:
 - 클러스터 전체 월간 비용
@@ -433,9 +561,10 @@ eks-terraform/
 ## � 프리소스 사용량
 
 ### 노드 구성
+- **Karpenter 자동 스케일링**: 워크로드에 따라 자동으로 노드 생성/제거
 - **인스턴스 타입**: t3.medium (2 vCPU, 4GB RAM)
-- **노드 수**: 6개
-- **총 리소스**: 12 vCPU, 24GB RAM
+- **용량 타입**: On-Demand, Spot
+- **Fargate**: Karpenter, CoreDNS 실행
 
 ### 주요 Pod 리소스 요청/제한
 
@@ -715,101 +844,8 @@ kubectl get ingress -n simple-webpage
 - **Pod Monitoring**: Pod별 CPU, 메모리, 네트워크
 - **Persistent Volumes**: 스토리지 사용량
 
-## 🛠️ 운영 가이드
 
-### 일반적인 작업
 
-#### 클러스터 접속
-
-```bash
-# kubeconfig 업데이트
-aws eks update-kubeconfig --region ap-northeast-2 --name dev-cluster
-
-# 클러스터 정보 확인
-kubectl cluster-info
-kubectl get nodes
-```
-
-#### Pod 상태 확인
-
-```bash
-# 모든 네임스페이스의 Pod 확인
-kubectl get pods -A
-
-# 특정 네임스페이스의 Pod 확인
-kubectl get pods -n monitoring
-kubectl get pods -n argocd
-
-# Pod 로그 확인
-kubectl logs -n monitoring <pod-name>
-kubectl logs -n monitoring <pod-name> -f  # 실시간 로그
-```
-
-#### Ingress 및 서비스 확인
-
-```bash
-# 모든 Ingress 확인
-kubectl get ingress -A
-
-# ALB 상태 확인
-kubectl describe ingress -n monitoring kube-prometheus-stack-grafana
-
-# 서비스 확인
-kubectl get svc -A
-```
-
-#### ArgoCD 애플리케이션 관리
-
-```bash
-# 애플리케이션 목록
-kubectl get application -n argocd
-
-# 애플리케이션 상태 확인
-kubectl describe application simple-webpage -n argocd
-
-# 수동 동기화
-kubectl patch application simple-webpage -n argocd \
-  --type merge -p '{"operation":{"initiatedBy":{"username":"admin"},"sync":{"revision":"master"}}}'
-```
-
-### 트러블슈팅
-
-#### Pod가 Pending 상태
-
-```bash
-# Pod 이벤트 확인
-kubectl describe pod <pod-name> -n <namespace>
-
-# 노드 리소스 확인
-kubectl top nodes
-kubectl describe nodes
-```
-
-#### Ingress가 작동하지 않음
-
-```bash
-# ALB Controller 로그 확인
-kubectl logs -n kube-system -l app.kubernetes.io/name=aws-load-balancer-controller
-
-# Ingress 이벤트 확인
-kubectl describe ingress <ingress-name> -n <namespace>
-
-# ALB 생성 확인 (AWS Console 또는 CLI)
-aws elbv2 describe-load-balancers --region ap-northeast-2
-```
-
-#### ArgoCD 동기화 실패
-
-```bash
-# Application 상태 확인
-kubectl get application <app-name> -n argocd -o yaml
-
-# ArgoCD 서버 로그
-kubectl logs -n argocd -l app.kubernetes.io/name=argocd-server
-
-# Git 저장소 연결 확인
-kubectl get secret -n argocd -l argocd.argoproj.io/secret-type=repository
-```
 
 ## 📝 참고 자료
 

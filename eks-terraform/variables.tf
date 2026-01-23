@@ -18,26 +18,6 @@ variable "vpc_cidr" {
   type        = string
 }
 
-variable "node_instance_type" {
-  description = "워커 노드 인스턴스 타입"
-  type        = string
-}
-
-variable "node_desired_size" {
-  description = "워커 노드 희망 개수"
-  type        = number
-}
-
-variable "node_min_size" {
-  description = "워커 노드 최소 개수"
-  type        = number
-}
-
-variable "node_max_size" {
-  description = "워커 노드 최대 개수"
-  type        = number
-}
-
 variable "tags" {
   description = "리소스 태그"
   type        = map(string)

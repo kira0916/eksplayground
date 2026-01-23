@@ -1,0 +1,34 @@
+# Karpenter Helm Values
+settings:
+  clusterName: dev-cluster
+  clusterEndpoint: ${cluster_endpoint}
+  interruptionQueue: ${queue_name}
+  featureGates:
+    spotToSpotConsolidation: true
+
+# Service Account (Pod Identity가 자동으로 생성)
+serviceAccount:
+  name: karpenter
+  create: true
+
+# AWS Region 명시 (IMDS 접근 불필요)
+controller:
+  env:
+    - name: AWS_REGION
+      value: "ap-northeast-2"
+  healthProbe:
+    port: 8081
+  readinessProbe:
+    timeoutSeconds: 60
+    periodSeconds: 10
+    failureThreshold: 3
+  livenessProbe:
+    timeoutSeconds: 60
+    periodSeconds: 10
+    failureThreshold: 3
+
+# DNS Policy (Fargate에서 필수)
+dnsPolicy: Default
+
+# Replicas
+replicas: 2
