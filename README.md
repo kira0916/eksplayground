@@ -78,17 +78,6 @@ aws eks update-kubeconfig --region ap-northeast-2 --name dev-cluster
 - Karpenter는 `dnsPolicy: Default` 필수
 - Replicas: 1 (테스트 환경)
 
-### 모니터링
-
-```bash
-# Karpenter가 생성한 노드 확인
-kubectl get nodeclaim
-kubectl get nodes -l karpenter.sh/nodepool=default
-
-# Karpenter 로그
-kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter -f
-```
-
 ## 📊 리소스 사용량
 
 ### 주요 Pod 리소스
@@ -148,16 +137,6 @@ kubectl label secret private-repo -n argocd \
 1. 코드 수정: `k8s-manifests/simple-webpage/`
 2. Git 커밋 & 푸시
 3. ArgoCD 자동 배포 (약 3분)
-
-## 🛠️ 운영 가이드
-
-### 클러스터 접속
-
-```bash
-aws eks update-kubeconfig --region ap-northeast-2 --name dev-cluster
-kubectl get nodes
-kubectl get pods -A
-```
 
 ## 📝 버전 정보
 
