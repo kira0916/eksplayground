@@ -26,7 +26,7 @@ AWS EKS 기반 Kubernetes 클러스터 with GitOps, 모니터링, 자동 스케�
 - **Kubecost**: 클러스터 비용 분석
 
 ### 보안 & 인증
-- **Keycloak**: IAM/SSO 솔루션
+- **Keycloak**: IAM/SSO 솔루션 (ArgoCD OIDC 연동)
 - **ACM**: SSL/TLS 인증서 자동 관리
 - **IRSA**: Pod별 세밀한 IAM 권한 제어
 
@@ -147,7 +147,7 @@ kubectl label secret private-repo -n argocd \
 - **Prometheus Stack**: 77.10.0
 - **Thanos**: 17.3.1
 - **Kubecost**: 2.8.0
-- **Keycloak**: 25.0.0
+- **Keycloak Chart**: 25.2.0 (Image: 26.3.2-debian-12-r2)
 
 ### EKS Addons
 - CoreDNS: v1.12.4-eksbuild.1
@@ -163,6 +163,34 @@ kubectl label secret private-repo -n argocd \
 - **IAM**: IRSA로 Pod별 세밀한 권한 제어
 - **네트워크**: Private Subnet에 워커 노드 배치
 - **인증**: Keycloak 중앙 집중식 IAM/SSO
+
+### Keycloak 이미지 버전 관리
+
+**현재 구성:**
+- **Chart 버전**: 25.2.0 (Bitnami)
+- **이미지**: `docker.io/bitnamilegacy/keycloak:26.3.2-debian-12-r2`
+- **관리 방식**: `variables.tf`에서 `keycloak_image_tag` 변수로 중앙 관리
+
+**중요 사항:**
+- Bitnami는 2025년 8월 28일부터 무료 이미지 업데이트 중단
+- `docker.io/bitnami` → `docker.io/bitnamilegacy`로 이동 (업데이트 없음)
+- Chart 25.2.0의 기본 이미지(`26.3.3-debian-12-r0`)는 `docker.io/bitnami`에 없어 pull 실패
+- **명시적 태그 지정 필수**: `bitnamilegacy` 레포지토리의 안정 버전 사용
+
+**업그레이드 옵션:**
+1. **현재 상태 유지** (권장): 안정적이고 검증된 26.3.2 버전
+2. **Bitnami Secure Images**: 유료 구독으로 최신 버전 사용 (26.5.x)
+3. **Keycloak Operator**: 공식 이미지(`quay.io/keycloak/keycloak`) 사용
+
+**버전 변경 방법:**
+```hcl
+# eks-terraform/variables.tf
+variable "keycloak_image_tag" {
+  description = "Keycloak 이미지 태그"
+  type        = string
+  default     = "26.3.2-debian-12-r2"  # 여기서 변경
+}
+```
 
 ## 💰 비용 최적화
 
