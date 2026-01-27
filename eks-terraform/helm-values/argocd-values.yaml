@@ -4,6 +4,43 @@ global:
 configs:
   params:
     server.insecure: true  # ALB 뒤에서 HTTP 사용
+  
+  cm:
+    url: https://argocd.heeyun.net
+    
+    # Keycloak OIDC 설정
+    oidc.config: |
+      name: Keycloak
+      issuer: https://keycloak.heeyun.net/realms/argocd
+      clientID: argocd
+      clientSecret: $argocd-keycloak-secret:oidc.keycloak.clientSecret
+      requestedScopes:
+        - openid
+        - profile
+        - email
+        - groups
+      requestedIDTokenClaims:
+        groups:
+          essential: true
+  
+  # RBAC 설정
+  rbac:
+    policy.default: role:readonly
+    scopes: '[roles, groups]'
+    policy.csv: |
+      # 그룹 기반 권한 부여
+      g, admins, role:admin
+      g, developers, role:developer
+      
+      # developer 커스텀 역할 정의
+      p, role:developer, applications, get, */*, allow
+      p, role:developer, applications, list, */*, allow
+      p, role:developer, logs, get, */*, allow
+      p, role:developer, projects, get, *, allow
+      p, role:developer, projects, create, *, allow
+      p, role:developer, projects, delete, *, allow
+      p, role:developer, repositories, get, */*, allow
+      p, role:developer, clusters, get, *, allow
 
 server:
   service:

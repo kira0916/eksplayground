@@ -100,7 +100,7 @@ resource "helm_release" "karpenter" {
     dnsPolicy: Default
     
     # Replicas
-    replicas: 0
+    replicas: 1
     EOT
   ]
 
