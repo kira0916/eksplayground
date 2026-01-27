@@ -2,6 +2,15 @@
 
 AWS EKS 기반 Kubernetes 클러스터 with GitOps, 모니터링, 자동 스케일링
 
+## ⚙️ 실행 전 설정
+
+작업 종료 시 비용 절감을 위해 다음 리소스를 0으로 설정:
+- Karpenter NodePool/EC2NodeClass 삭제
+- CoreDNS replicas: `kubectl scale deployment coredns --replicas=0 -n kube-system`
+- Karpenter replicas: `eks-terraform/karpenter.tf`에서 `replicas: 0`으로 설정 후 `terraform apply`
+
+재시작 시 역순으로 복구
+
 ## 🏗️ 아키텍처
 
 ![EKS Playground Architecture](EKS_Infra.png)
