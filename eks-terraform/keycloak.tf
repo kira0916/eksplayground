@@ -182,7 +182,9 @@ resource "helm_release" "keycloak" {
   timeout          = 600
 
   values = [
-    file("${path.module}/helm-values/keycloak-values.yaml")
+    templatefile("${path.module}/helm-values/keycloak-values.yaml", {
+      keycloak_image_tag = var.keycloak_image_tag
+    })
   ]
 
   depends_on = [

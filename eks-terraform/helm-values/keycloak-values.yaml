@@ -2,6 +2,7 @@
 image:
   registry: docker.io
   repository: bitnamilegacy/keycloak
+  tag: "${keycloak_image_tag}"
   pullPolicy: IfNotPresent
   
 # Keycloak 설정
@@ -110,3 +111,4 @@ extraEnvVars:
 # Production mode 설정
 production: true
 proxy: edge
+proxyHeaders: xforwarded

@@ -90,6 +90,12 @@ variable "keycloak_version" {
   default     = "25.2.0"
 }
 
+variable "keycloak_image_tag" {
+  description = "Keycloak 이미지 태그 (Image Tag)"
+  type        = string
+  default     = "26.3.2-debian-12-r2"
+}
+
 # Prometheus OIDC 인증 설정
 variable "prometheus_oidc_client_id" {
   description = "Prometheus Keycloak OIDC Client ID"
