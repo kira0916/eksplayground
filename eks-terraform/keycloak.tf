@@ -117,6 +117,28 @@ resource "kubernetes_deployment" "postgresql" {
             value = "/var/lib/postgresql/data/pgdata"
           }
 
+          # PostgreSQL 연결 설정 개선
+          env {
+            name  = "POSTGRES_MAX_CONNECTIONS"
+            value = "100"
+          }
+
+          env {
+            name  = "POSTGRES_SHARED_BUFFERS"
+            value = "128MB"
+          }
+
+          # Idle connection timeout 설정 (10분)
+          env {
+            name  = "POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT"
+            value = "600000"
+          }
+
+          env {
+            name  = "POSTGRES_STATEMENT_TIMEOUT"
+            value = "300000"
+          }
+
           volume_mount {
             name       = "postgresql-storage"
             mount_path = "/var/lib/postgresql/data"

@@ -31,4 +31,4 @@ controller:
 dnsPolicy: Default
 
 # Replicas
-replicas: 2
+replicas: 1

@@ -64,6 +64,11 @@ prometheus:
       alb.ingress.kubernetes.io/certificate-arn: "${certificate_arn}"
       alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
       alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: "/-/healthy"
+      alb.ingress.kubernetes.io/healthcheck-interval-seconds: "30"
+      alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
+      alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+      alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
       external-dns.alpha.kubernetes.io/hostname: "prometheus.heeyun.net"
       # Keycloak OIDC 인증
       alb.ingress.kubernetes.io/auth-type: "oidc"
@@ -116,6 +121,11 @@ grafana:
       alb.ingress.kubernetes.io/certificate-arn: "${certificate_arn}"
       alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
       alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: "/api/health"
+      alb.ingress.kubernetes.io/healthcheck-interval-seconds: "30"
+      alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
+      alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+      alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
       external-dns.alpha.kubernetes.io/hostname: "grafana.heeyun.net"
     hosts: ["grafana.heeyun.net"]
     path: "/"
@@ -162,6 +172,11 @@ alertmanager:
       alb.ingress.kubernetes.io/certificate-arn: "${certificate_arn}"
       alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
       alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: "/-/healthy"
+      alb.ingress.kubernetes.io/healthcheck-interval-seconds: "30"
+      alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
+      alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+      alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
       external-dns.alpha.kubernetes.io/hostname: "alertmanager.heeyun.net"
     hosts: ["alertmanager.heeyun.net"]
     paths: ["/"]
