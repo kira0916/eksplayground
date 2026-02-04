@@ -70,37 +70,33 @@ variable "acm_certificates" {
     subject_alternative_names  = list(string)
     zone_name                 = string
   }))
-  default = {}
 }
+
 # ArgoCD 관련 변수
 variable "argocd_chart_version" {
   description = "ArgoCD Helm 차트 버전"
   type        = string
-  default     = "5.51.6"
 }
 
 variable "argocd_domain" {
   description = "ArgoCD 접속 도메인"
   type        = string
-  default     = "argocd.heeyun.net"
 }
+
 variable "keycloak_version" {
   description = "Keycloak Helm 차트 버전 (Chart Version)"
   type        = string
-  default     = "25.2.0"
 }
 
 variable "keycloak_image_tag" {
   description = "Keycloak 이미지 태그 (Image Tag)"
   type        = string
-  default     = "26.3.2-debian-12-r2"
 }
 
 # Prometheus OIDC 인증 설정
 variable "prometheus_oidc_client_id" {
   description = "Prometheus Keycloak OIDC Client ID"
   type        = string
-  default     = "prometheus-client"
 }
 
 variable "prometheus_oidc_client_secret" {
@@ -113,36 +109,30 @@ variable "prometheus_oidc_client_secret" {
 variable "thanos_chart_version" {
   description = "Thanos Helm 차트 버전"
   type        = string
-  default     = "17.3.0"
 }
 
 variable "thanos_image_registry" {
   description = "Thanos 이미지 레지스트리"
   type        = string
-  default     = "quay.io"
 }
 
 variable "thanos_image_repository" {
   description = "Thanos 이미지 리포지토리"
   type        = string
-  default     = "thanos/thanos"
 }
 
 variable "thanos_image_tag" {
   description = "Thanos 이미지 태그"
   type        = string
-  default     = "v0.36.1"
 }
 
 variable "kubecost_chart_version" {
   description = "Kubecost Helm 차트 버전"
   type        = string
-  default     = "2.8.0"
 }
 
 # Prometheus Stack 설정
 variable "prometheus_stack_chart_version" {
   description = "kube-prometheus-stack Helm 차트 버전"
   type        = string
-  default     = "65.1.1"
 }
