@@ -1,11 +1,7 @@
-aws_region         = "ap-northeast-2"
-cluster_name       = "dev-cluster"
-cluster_version    = "1.34"
-vpc_cidr           = "10.0.0.0/16"
-node_instance_type = "t3.medium"
-node_desired_size  = 4
-node_min_size      = 0
-node_max_size      = 4
+aws_region      = "ap-northeast-2"
+cluster_name    = "dev-cluster"
+cluster_version = "1.34"
+vpc_cidr        = "10.0.0.0/16"
 
 tags = {
   Environment = "dev"
@@ -32,15 +28,16 @@ acm_certificates = {
   heeyun = {
     domain_name               = "heeyun.net"
     subject_alternative_names = ["*.heeyun.net"]
-    zone_name                = "heeyun.net"
+    zone_name                 = "heeyun.net"
   }
-}  
+}
 
 # ArgoCD 설정
-argocd_chart_version = "8.5.7"  # Chart 버전
+argocd_chart_version = "8.5.7" # Chart 버전
 argocd_domain        = "argocd.heeyun.net"
 # Keycloak 설정
-keycloak_version = "25.0.0"
+keycloak_version    = "25.2.0"
+keycloak_image_tag  = "26.3.2-debian-12-r2"
 
 # Prometheus OIDC 인증 (Keycloak)
 prometheus_oidc_client_id     = "prometheus-client"
@@ -50,7 +47,10 @@ prometheus_oidc_client_secret = "mo8VfnlgbyRzLSxL2gNj0ndGXC0IoDOd"
 prometheus_stack_chart_version = "77.10.0"
 
 # Thanos 설정
-thanos_chart_version     = "17.3.0"
-thanos_image_registry    = "quay.io"
-thanos_image_repository  = "thanos/thanos"
-thanos_image_tag         = "v0.36.1"
+thanos_chart_version    = "17.3.0"
+thanos_image_registry   = "quay.io"
+thanos_image_repository = "thanos/thanos"
+thanos_image_tag        = "v0.36.1"
+
+# Kubecost 설정
+kubecost_chart_version = "2.8.0"
