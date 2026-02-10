@@ -1,0 +1,23 @@
+# Fluent Bit Helm 차트 배포
+resource "helm_release" "fluent_bit" {
+  name       = "fluent-bit"
+  repository = "https://fluent.github.io/helm-charts"
+  chart      = "fluent-bit"
+  version    = "0.47.10"
+  namespace  = "logging"
+
+  create_namespace = true
+
+  values = [
+    templatefile("${path.module}/helm-values/fluent-bit-values.yaml", {
+      opensearch_endpoint  = aws_opensearch_domain.logs.endpoint
+      opensearch_username  = "admin"
+      opensearch_password  = random_password.opensearch_master_password.result
+    })
+  ]
+
+  depends_on = [
+    aws_opensearch_domain.logs,
+    module.eks
+  ]
+}

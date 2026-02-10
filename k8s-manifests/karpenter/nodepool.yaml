@@ -28,3 +28,5 @@ spec:
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
     consolidateAfter: 1m
+    budgets:
+      - nodes: "50%"  # 한 번에 최대 50%의 노드 추가/제거
