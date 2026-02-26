@@ -162,9 +162,9 @@ resource "helm_release" "thanos" {
 
   values = [
     templatefile("${path.module}/helm-values/thanos-values.yaml", {
-      bucket_name              = aws_s3_bucket.thanos.id
-      region                   = var.aws_region
-      thanos_image_registry    = var.thanos_image_registry
+      bucket_name           = aws_s3_bucket.thanos.id
+      region                = var.aws_region
+      thanos_image_registry = var.thanos_image_registry
       thanos_image_repository  = var.thanos_image_repository
       thanos_image_tag         = var.thanos_image_tag
     })

@@ -26,6 +26,9 @@ module "eks" {
     eks-pod-identity-agent = {
       addon_version = var.pod_identity_agent_version
     }
+    external-dns = {
+      addon_version = var.external_dns_version
+    }
   }
 
   vpc_id                   = module.vpc.vpc_id

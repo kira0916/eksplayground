@@ -88,6 +88,16 @@ variable "keycloak_version" {
   type        = string
 }
 
+variable "keycloak_image_registry" {
+  description = "Keycloak 이미지 레지스트리"
+  type        = string
+}
+
+variable "keycloak_image_repository" {
+  description = "Keycloak 이미지 리포지토리"
+  type        = string
+}
+
 variable "keycloak_image_tag" {
   description = "Keycloak 이미지 태그 (Image Tag)"
   type        = string
@@ -128,6 +138,12 @@ variable "thanos_image_tag" {
 
 variable "kubecost_chart_version" {
   description = "Kubecost Helm 차트 버전"
+  type        = string
+}
+
+# Karpenter 설정
+variable "karpenter_chart_version" {
+  description = "Karpenter Helm 차트 버전"
   type        = string
 }
 

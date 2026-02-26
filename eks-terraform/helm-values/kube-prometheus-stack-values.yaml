@@ -35,7 +35,7 @@ prometheus:
         cpu: "500m"
         memory: "1Gi"
     
-    # Thanos Sidecar 설정
+    # Thanos Sidecar 설정 (Bitnami 이미지 사용 불가로 공식 이미지 사용)
     thanos:
       image: ${thanos_image}
       version: ${thanos_version}

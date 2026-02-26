@@ -61,22 +61,7 @@ resource "aws_eks_pod_identity_association" "external_dns" {
   depends_on = [module.eks]
 }
 
-# ExternalDNS Addon
-resource "aws_eks_addon" "external_dns" {
-  cluster_name = module.eks.cluster_name
-  addon_name   = "external-dns"
-
-  addon_version               = var.external_dns_version
-  resolve_conflicts_on_create = "OVERWRITE"
-  resolve_conflicts_on_update = "OVERWRITE"
-
-  depends_on = [
-    module.eks,
-    aws_eks_pod_identity_association.external_dns
-  ]
-
-  tags = var.tags
-}
+# ExternalDNS Addon은 eks.tf의 module "eks" cluster_addons에서 관리됨
 
 # EBS CSI Driver를 위한 IAM 역할
 module "ebs_csi_driver_irsa" {

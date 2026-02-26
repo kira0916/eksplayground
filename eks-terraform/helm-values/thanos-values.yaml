@@ -6,7 +6,7 @@ objstoreConfig: |-
     endpoint: s3.${region}.amazonaws.com
     region: ${region}
 
-# 이미지 설정 (공식 Thanos 이미지 사용)
+# 이미지 설정 (Bitnami 이미지 사용 불가로 공식 이미지 사용)
 image:
   registry: ${thanos_image_registry}
   repository: ${thanos_image_repository}

@@ -205,7 +205,9 @@ resource "helm_release" "keycloak" {
 
   values = [
     templatefile("${path.module}/helm-values/keycloak-values.yaml", {
-      keycloak_image_tag = var.keycloak_image_tag
+      keycloak_image_registry    = var.keycloak_image_registry
+      keycloak_image_repository  = var.keycloak_image_repository
+      keycloak_image_tag         = var.keycloak_image_tag
     })
   ]
 

@@ -1,19 +1,19 @@
-# Keycloak 이미지 강제 지정 (중요)
+# Keycloak 이미지 강제 지정 (Bitnami legacy)
 image:
-  registry: docker.io
-  repository: bitnamilegacy/keycloak
+  registry: ${keycloak_image_registry}
+  repository: ${keycloak_image_repository}
   tag: "${keycloak_image_tag}"
   pullPolicy: IfNotPresent
-  
-# Keycloak 설정
-auth:
-  adminUser: admin
-  adminPassword: admin123!
 
 # 보안 설정 - legacy 이미지 허용
 global:
   security:
     allowInsecureImages: true
+  
+# Keycloak 설정
+auth:
+  adminUser: admin
+  adminPassword: admin123!
 
 # PostgreSQL 외부 데이터베이스 사용
 postgresql:
