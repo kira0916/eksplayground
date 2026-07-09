@@ -7,10 +7,37 @@ resource "kubernetes_namespace" "karpenter" {
   depends_on = [module.eks]
 }
 
+# Karpenter 컨트롤러 역할용 IRSA(OIDC) 신뢰 정책
+# Fargate에서는 Pod Identity(DaemonSet)가 동작하지 않으므로 OIDC 기반 IRSA를 사용
+data "aws_iam_policy_document" "karpenter_controller_assume" {
+  statement {
+    sid     = "KarpenterControllerIRSA"
+    effect  = "Allow"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [module.eks.oidc_provider_arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${module.eks.oidc_provider}:sub"
+      values   = ["system:serviceaccount:karpenter:karpenter"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${module.eks.oidc_provider}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
 # Karpenter 구성에 필요한 AWS 리소스 생성
 module "karpenter" {
   source  = "terraform-aws-modules/eks/aws//modules/karpenter"
-  version = "~> 20.0"
+  version = "~> 21.0"
 
   namespace    = kubernetes_namespace.karpenter.metadata[0].name
   cluster_name = module.eks.cluster_name
@@ -18,9 +45,16 @@ module "karpenter" {
   node_iam_role_name            = "${module.eks.cluster_name}-karpenter-node-role"
   node_iam_role_use_name_prefix = false
 
-  # IRSA 방식 사용 (Pod Identity 비활성화)
-  enable_irsa                     = false  # 모듈의 IRSA 비활성화 (수동 생성)
+  # Fargate에서는 Pod Identity 대신 IRSA(OIDC) 사용
   create_pod_identity_association = false
+
+  # 컨트롤러 역할의 신뢰 정책을 OIDC(IRSA)로 덮어써서 이 역할을 그대로 SA에 사용
+  iam_role_override_assume_policy_documents = [
+    data.aws_iam_policy_document.karpenter_controller_assume.json
+  ]
+
+  # v21 컨트롤러 정책이 관리형 정책 한도(6144자)를 초과하므로 인라인 정책(10240자) 사용
+  enable_inline_policy = true
 
   # Controller IAM Policy 이름 고정
   iam_policy_name            = "KarpenterController-${module.eks.cluster_name}"
@@ -38,34 +72,6 @@ module "karpenter" {
   tags = var.tags
 
   depends_on = [module.eks]
-}
-
-# Karpenter module이 생성한 Controller IAM Policy 조회
-data "aws_iam_policy" "karpenter_controller" {
-  name       = "KarpenterController-${module.eks.cluster_name}"
-  depends_on = [module.karpenter]
-}
-
-# Karpenter IRSA (모듈이 생성한 Policy 사용)
-module "karpenter_irsa" {
-  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  version = "~> 5.0"
-
-  role_name = "KarpenterController-${module.eks.cluster_name}-irsa"
-
-  # Karpenter module이 생성한 policy 사용
-  role_policy_arns = {
-    karpenter = data.aws_iam_policy.karpenter_controller.arn
-  }
-
-  oidc_providers = {
-    main = {
-      provider_arn               = module.eks.oidc_provider_arn
-      namespace_service_accounts = ["karpenter:karpenter"]
-    }
-  }
-
-  tags = var.tags
 }
 
 # Karpenter CRDs
@@ -97,7 +103,7 @@ resource "helm_release" "karpenter" {
     
     serviceAccount:
       annotations:
-        eks.amazonaws.com/role-arn: ${module.karpenter_irsa.iam_role_arn}
+        eks.amazonaws.com/role-arn: ${module.karpenter.iam_role_arn}
     
     # DNS Policy (Fargate에서 필수)
     dnsPolicy: Default
@@ -109,7 +115,7 @@ resource "helm_release" "karpenter" {
 
   depends_on = [
     helm_release.karpenter_crd,
-    module.karpenter_irsa,
+    module.karpenter,
     module.eks.fargate_profiles
   ]
 }

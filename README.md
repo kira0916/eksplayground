@@ -5,11 +5,14 @@ AWS EKS 기반 Kubernetes 클러스터 with GitOps, 모니터링, 자동 스케�
 ## ⚙️ 실행 전 설정
 
 작업 종료 시 비용 절감을 위해 다음 리소스를 0으로 설정:
-- Karpenter NodePool/EC2NodeClass 삭제
+- Karpenter NodePool/EC2NodeClass 삭제: `kubectl delete -f k8s-manifests/karpenter/`
 - CoreDNS replicas: `kubectl scale deployment coredns --replicas=0 -n kube-system`
 - Karpenter replicas: `eks-terraform/karpenter.tf`에서 `replicas: 0`으로 설정 후 `terraform apply`
 
-재시작 시 역순으로 복구
+재시작 시 역순으로 복구:
+- Karpenter replicas 복구 후 `terraform apply`
+- CoreDNS replicas 복구
+- NodePool/EC2NodeClass 배포: `kubectl apply -f k8s-manifests/karpenter/ec2nodeclass.yaml -f k8s-manifests/karpenter/nodepool.yaml`
 
 ## 🏗️ 아키텍처
 
@@ -18,7 +21,7 @@ AWS EKS 기반 Kubernetes 클러스터 with GitOps, 모니터링, 자동 스케�
 ## 🚀 주요 기능
 
 ### 인프라
-- **EKS 1.34**: Fargate + Karpenter 자동 스케일링
+- **EKS 1.35**: Fargate + Karpenter 자동 스케일링
 - **VPC**: 3-AZ 구성 (Private/Public Subnets)
 - **Karpenter**: 워크로드 기반 자동 노드 프로비저닝 (t3.medium, On-Demand/Spot)
 - **S3 Gateway Endpoint**: NAT Gateway 비용 절감
@@ -77,10 +80,12 @@ aws eks update-kubeconfig --region ap-northeast-2 --name dev-cluster
 ### ⚠️ Fargate 주의사항
 
 **Pod Identity vs IRSA**:
-- ❌ Pod Identity는 Fargate에서 지원하지 않음
-- ✅ Karpenter 모듈이 생성한 IAM Policy를 가져와서 별도 IRSA 생성
-- 순서: Karpenter 모듈 → Policy 생성 → Data Source로 Policy 조회 → IRSA 모듈에 Policy 연결
-- IRSA Role ARN을 Helm values의 `serviceAccount.annotations`에 주입
+- ❌ Pod Identity는 Fargate에서 지원하지 않음 (Pod Identity Agent는 DaemonSet이라 Fargate 노드에 배포 불가)
+- ✅ Karpenter 모듈의 컨트롤러 IAM Role을 IRSA(OIDC) 신뢰 정책으로 재사용
+- `create_pod_identity_association = false`로 Pod Identity 비활성화
+- `iam_role_override_assume_policy_documents`로 컨트롤러 Role의 신뢰 정책을 OIDC(`sts:AssumeRoleWithWebIdentity`)로 덮어씀
+- 모듈이 생성한 컨트롤러 Role ARN을 Helm values의 `serviceAccount.annotations`에 주입
+- `enable_inline_policy = true`: v21 컨트롤러 정책이 관리형 정책 한도(6144자)를 초과하므로 인라인 정책(10240자) 사용
 
 **DNS 설정**:
 - CoreDNS는 Fargate에서 실행
@@ -149,20 +154,29 @@ kubectl label secret private-repo -n argocd \
 
 ## 📝 버전 정보
 
+### Terraform Provider & 모듈
+- **AWS Provider**: `~> 6.0` (6.54.0)
+- **EKS Module** (terraform-aws-modules/eks/aws): `~> 21.0` (21.24.0)
+- **VPC Module** (terraform-aws-modules/vpc/aws): `~> 5.0`
+
+> v21 EKS 모듈은 인자명이 변경됨: `cluster_name` → `name`, `cluster_version` → `kubernetes_version`, `cluster_endpoint_public_access` → `endpoint_public_access`, `cluster_addons` → `addons`, `cluster_enabled_log_types` → `enabled_log_types`
+
 ### 핵심 컴포넌트
-- **Kubernetes**: 1.34
+- **Kubernetes**: 1.35
 - **Karpenter**: 1.8.5
 - **ArgoCD**: 8.5.7
-- **Prometheus Stack**: 77.10.0
-- **Thanos**: 17.3.1
+- **Prometheus Stack**: 82.4.0
+- **Thanos**: 17.3.0 (Image: v0.39.2)
 - **Kubecost**: 2.8.0
 - **Keycloak Chart**: 25.2.0 (Image: 26.3.2-debian-12-r2)
 
 ### EKS Addons
-- CoreDNS: v1.12.4-eksbuild.1
-- VPC CNI: v1.21.0-eksbuild.4
-- EBS CSI Driver: v1.53.0-eksbuild.1
-- ExternalDNS: v0.20.0-eksbuild.1
+- CoreDNS: v1.13.2-eksbuild.1
+- kube-proxy: v1.35.0-eksbuild.2
+- VPC CNI: v1.21.1-eksbuild.3
+- EBS CSI Driver: v1.56.0-eksbuild.1
+- Pod Identity Agent: v1.3.10-eksbuild.2
+- ExternalDNS: v0.20.0-eksbuild.3
 
 > 모든 버전은 `eks-terraform/terraform.tfvars`에서 중앙 관리
 

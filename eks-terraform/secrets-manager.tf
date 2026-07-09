@@ -1,8 +1,8 @@
 # AWS Secrets Manager - 통합 Secret (키-값 형식)
 resource "aws_secretsmanager_secret" "eks_secrets" {
-  name                    = "eks/${var.cluster_name}/secrets"
+  name          = "eks/${var.cluster_name}/secrets"
   description             = "EKS 클러스터의 모든 민감 정보 통합 관리 - AWS Console에서 수동으로 값 입력 필요"
-  recovery_window_in_days = 0  # 즉시 삭제 (재생성을 위해)
+  recovery_window_in_days = 0  # 즉시 삭제 (복구 대기 기간 없음)
 
   tags = merge(
     var.tags,

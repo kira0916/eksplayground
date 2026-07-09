@@ -2,14 +2,18 @@ data "aws_caller_identity" "current" {}
 
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "~> 20.0"
+  version = "~> 21.0"
 
-  cluster_name    = var.cluster_name
-  cluster_version = var.cluster_version
+  # v21: cluster_name -> name, cluster_version -> kubernetes_version
+  name               = var.cluster_name
+  kubernetes_version = var.cluster_version
 
-  cluster_endpoint_public_access = true
+  # v21: cluster_endpoint_public_access -> endpoint_public_access
+  endpoint_public_access = true
 
-  cluster_addons = {
+  # v21: cluster_addons -> addons
+  # v21: most_recent defaults to true, resolve_conflicts_on_create defaults to "NONE"
+  addons = {
     coredns = {
       addon_version = var.coredns_version
     }
@@ -35,8 +39,8 @@ module "eks" {
   subnet_ids               = module.vpc.private_subnets
   control_plane_subnet_ids = module.vpc.public_subnets
 
-  # 클러스터 로깅
-  cluster_enabled_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
+  # v21: cluster_enabled_log_types -> enabled_log_types
+  enabled_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 
   # Fargate Profiles
   fargate_profiles = {
